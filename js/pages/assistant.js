@@ -9,10 +9,10 @@
   const MAX_TURNS = 10;
   const MODEL = 'claude-opus-5-5';
 
-  const loadChat = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; } };
-  const saveChat = m => { try { localStorage.setItem(LS_KEY, JSON.stringify(m.slice(-40))); } catch (e) { } };
-  const loadApiMessages = () => { try { return cleanHistory(JSON.parse(localStorage.getItem(CHAT_API_KEY) || '[]')); } catch (e) { return []; } };
-  const saveApiMessages = m => { try { localStorage.setItem(CHAT_API_KEY, JSON.stringify(cleanHistory(m))); } catch (e) { } };
+  const loadChat = () => { try { return JSON.parse(sessionStorage.getItem(LS_KEY) || '[]'); } catch (e) { return []; } };
+  const saveChat = m => { try { sessionStorage.setItem(LS_KEY, JSON.stringify(m.slice(-40))); } catch (e) { } };
+  const loadApiMessages = () => { try { return cleanHistory(JSON.parse(sessionStorage.getItem(CHAT_API_KEY) || '[]')); } catch (e) { return []; } };
+  const saveApiMessages = m => { try { sessionStorage.setItem(CHAT_API_KEY, JSON.stringify(cleanHistory(m))); } catch (e) { } };
 
   /* ---------- היסטוריית השיחה — תמיד במבנה תקין ----------
      השיחה שנשלחת ל-Claude חייבת: להתחיל בשאלה של המשתמשת, ולכל בקשת כלי צמודה התוצאה שלה.

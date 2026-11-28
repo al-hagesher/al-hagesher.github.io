@@ -1,8 +1,8 @@
 // סימולציית לוגיקה: node tests/sim.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
-const ctx = { console, Intl, TextEncoder, TextDecoder, btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary') };
+const ctx = { console, Intl, TextEncoder, TextDecoder, crypto: globalThis.crypto, btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary') };
 ctx.window = ctx; vm.createContext(ctx);
-['js/core.js', 'js/seed.js', 'js/library.js', 'js/sync.js', 'js/pages/production.js', 'tests/demo-fixture.js', 'js/video-plan.js', 'js/video-analyze.js', 'js/video-voice.js', 'js/music.js', 'js/receipts.js', 'js/pages/feedback.js', 'js/pages/video.js', 'js/pages/assistant.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+['js/core.js', 'js/secure.js', 'js/seed.js', 'js/library.js', 'js/sync.js', 'js/pages/production.js', 'tests/demo-fixture.js', 'js/video-plan.js', 'js/video-analyze.js', 'js/video-voice.js', 'js/music.js', 'js/receipts.js', 'js/pages/feedback.js', 'js/pages/video.js', 'js/pages/assistant.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const A = ctx.App, U = A.util, C = A.calc;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 const near = (a, b, eps = 0.01, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} expected ${b}, got ${a}`);
@@ -636,4 +636,52 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
   assert.ok(JSON.parse(AS.TOOLS.list_customers.execute({ sort: 'inactive' })).count >= 1);
   A.state = save;
 });
-console.log(`\n${n} בדיקות עברו`);
+
+// בדיקות אסינכרוניות (הצפנה)
+(async () => {
+  const X = A.secure, at = async (name, fn) => { await fn(); n++; console.log('✓', name); };
+  const throwsWrong = async p => { try { await p; } catch (e) { return !!e.wrong; } return false; };
+  await at('נעילה והצפנה: קוד אישי, ענן, מפתח איפוס, החלפת קוד', async () => {
+    assert.ok(X.validPin('123456') && !X.validPin('12345') && !X.validPin('12a456'));
+    const rec = await X.create('482913');
+    assert.ok(/^([A-Z2-9]{4}-){4}[A-Z2-9]{4}$/.test(rec), rec);
+    const data = { orders: [{ id: 'o1', customerName: 'רותי', phone: '0501234567' }], recipes: [{ id: 'r1', name: 'סופגניות' }] };
+    // במכשיר: מוצפן לגמרי — שם הלקוחה לא מופיע בטקסט השמור
+    const local = await X.sealLocal(JSON.stringify(data));
+    assert.ok(X.isEnv(local) && !JSON.stringify(local).includes('רותי') && !JSON.stringify(local).includes('0501234567'));
+    assert.deepStrictEqual(await X.open(local), data);
+    // ערכים כלליים (קוד הסנכרון, הבסיס)
+    const kv = await X.sealKv({ code: 'x'.repeat(40) }); assert.ok(X.isEnv(kv) && !JSON.stringify(kv).includes('xxxx'));
+    assert.strictEqual((await X.open(kv)).code.length, 40);
+    // בענן: מוצפן, רק מספרים כלליים גלויים
+    const code = 'C'.repeat(43), cloud = await X.sealCloud(data, code);
+    assert.ok(X.isEnv(cloud) && cloud.wc && cloud.wr && !JSON.stringify(cloud).includes('רותי') && cloud.n.orders === 1);
+    // קוד שגוי לא פותח, הקוד הנכון פותח (במכשיר הזה)
+    assert.ok(await throwsWrong(X.unlockLocal(local, '000000')));
+    await X.unlockLocal(local, '482913'); assert.deepStrictEqual(await X.open(local), data);
+    assert.ok(await X.checkPin('482913') && !(await X.checkPin('482914')));
+    // מכשיר חדש: צריך גם את קוד הסנכרון וגם את הקוד האישי
+    assert.ok(await throwsWrong(X.unlockCloud(cloud, '482913', 'D'.repeat(43))), 'קוד סנכרון אחר לא פותח');
+    assert.ok(await throwsWrong(X.unlockCloud(cloud, '111222', code)), 'קוד אישי שגוי לא פותח');
+    await X.unlockCloud(cloud, '482913', code); assert.deepStrictEqual(await X.open(cloud), data);
+    assert.ok(X.sameAccount(cloud));
+    // שכחתי את הקוד: מפתח איפוס (גם עם מקפים/אותיות קטנות) + קוד חדש
+    assert.ok(await throwsWrong(X.recover(local, 'AAAA-BBBB-CCCC-DDDD-EEEE', '135790')));
+    await X.recover(local, rec.toLowerCase().replace(/-/g, ' '), '135790');
+    assert.deepStrictEqual(await X.open(local), data);
+    const local2 = await X.sealLocal(JSON.stringify(data));
+    assert.ok(await throwsWrong(X.unlockLocal(local2, '482913')), 'הקוד הישן כבר לא פותח');
+    await X.unlockLocal(local2, '135790');
+    // החלפת קוד רגילה, ומפתח איפוס חדש מבטל את הישן
+    await X.changePin('135790', '246802'); const local3 = await X.sealLocal('{"a":1}');
+    await X.unlockLocal(local3, '246802');
+    const rec2 = await X.newRecoveryKey('246802'); const local4 = await X.sealLocal('{"a":2}');
+    assert.ok(await throwsWrong(X.recover(local4, rec, '999111')), 'מפתח האיפוס הישן לא עובד');
+    await X.recover(local4, rec2, '999112'); assert.deepStrictEqual(await X.open(local4), { a: 2 });
+    // חשבון חדש (מפתח אחר) לא נחשב אותו חשבון — כך הסנכרון יודע לבקש את הקוד של המכשיר הראשון
+    const before = await X.sealCloud(data, code); await X.create('305718');
+    assert.ok(!X.sameAccount(before));
+    let failed = false; try { await X.open(before); } catch (e) { failed = true; } assert.ok(failed, 'מפתח אחר לא פותח');
+  });
+  console.log(`\n${n} בדיקות עברו`);
+})().catch(e => { console.error(e); process.exit(1); });

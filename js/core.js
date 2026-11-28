@@ -194,9 +194,21 @@
     const db = await idb();
     return new Promise((res, rej) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, key); t.oncomplete = res; t.onerror = () => rej(t.error); });
   }
+  // קריאה "גולמית" (כפי שנשמר — אולי מוצפן). משמשת את מסך הנעילה
+  A.rawGet = async (key = KEY) => {
+    try { const v = await idbGet(key); if (v !== undefined && v !== null) return v; } catch (e) { }
+    try { return JSON.parse(root.localStorage.getItem(key === KEY ? DB : DB + ':' + key) || 'null'); } catch (e) { return null; }
+  };
+  A.rawKeys = async () => { try { const db = await idb(); return await new Promise((res, rej) => { const t = db.transaction(STORE).objectStore(STORE).getAllKeys(); t.onsuccess = () => res(t.result || []); t.onerror = () => rej(t.error); }); } catch (e) { return []; } };
+  // הצפנה: כשהאפליקציה נעולה בקוד, כל מה שנשמר במכשיר מוצפן; מה שנקרא — מפוענח
+  const SEC = () => !!(A.secure && A.secure.active());
+  const openV = async v => (A.secure && A.secure.isEnv(v)) ? A.secure.open(v) : v;
   // אחסון כללי לפי מפתח (משמש את הסנכרון)
-  A.kvGet = async key => { try { return await idbGet(key); } catch (e) { try { return JSON.parse(root.localStorage.getItem(DB + ':' + key) || 'null'); } catch (e2) { return null; } } };
-  A.kvPut = async (key, v) => { try { await idbPut(v, key); } catch (e) { try { root.localStorage.setItem(DB + ':' + key, JSON.stringify(v)); } catch (e2) { } } };
+  A.kvGet = async key => openV(await A.rawGet(key));
+  A.kvPut = async (key, v) => {
+    const x = SEC() && v != null ? await A.secure.sealKv(v) : v;
+    try { await idbPut(x, key); } catch (e) { try { root.localStorage.setItem(DB + ':' + key, JSON.stringify(x)); } catch (e2) { } }
+  };
   A.normalize = s => {
     const d = A.defaults();
     s = Object.assign(d, s || {});
@@ -239,9 +251,8 @@
     return s;
   };
   A.load = async () => {
-    let s = null;
-    try { s = await idbGet(); } catch (e) { /* נופלים ל-localStorage */ }
-    if (!s) { try { s = JSON.parse(root.localStorage.getItem(DB) || 'null'); } catch (e) { s = null; } }
+    // אם הנתונים מוצפנים ואי אפשר לפענח — זורקים שגיאה (ולא ממשיכים עם מצב ריק שידרוס את הנתונים)
+    const s = await openV(await A.rawGet());
     A.state = A.normalize(s);
     A.requestPersist();
     if (!A.state.seeded && A.seed) { A.seed.catalog(A.state); A.state.seeded = true; A.saveNow(); }
@@ -254,15 +265,19 @@
   let bc = null; try { bc = new root.BroadcastChannel('al-hagesher'); } catch (e) { }
   if (bc) bc.onmessage = async ev => {
     if (!ev.data || ev.data.from === TAB || ev.data.t !== 'saved') return;
-    let s = null; try { s = await idbGet(); } catch (e) { try { s = JSON.parse(root.localStorage.getItem(DB) || 'null'); } catch (e2) { } }
+    let s = null; try { s = await openV(await A.rawGet()); } catch (e) { return; }
     if (!s || !A.state) return;
     if (A.reconcileState) A.reconcileState(A.state, A.normalize(s)); else A.state = A.normalize(s);
     A.onExternalChange && A.onExternalChange();
   };
   A.saveNow = async () => {
+    if (!A.state) return;
+    // אפליקציה עם נעילה שעוד לא נפתחה — לא שומרים כלום (אחרת היינו דורסים את הנתונים המוצפנים)
+    if (A.secure && A.secure.required && !SEC()) return;
     const json = JSON.stringify(A.state);
-    try { await idbPut(JSON.parse(json)); }
-    catch (e) { try { root.localStorage.setItem(DB, json); } catch (e2) { A.onSaveError && A.onSaveError(e2); } }
+    const v = SEC() ? await A.secure.sealLocal(json) : JSON.parse(json);
+    try { await idbPut(v); }
+    catch (e) { try { root.localStorage.setItem(DB, SEC() ? JSON.stringify(v) : json); } catch (e2) { A.onSaveError && A.onSaveError(e2); } }
     try { bc && bc.postMessage({ t: 'saved', from: TAB }); } catch (e) { }
     (A.saveHooks || []).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
   };

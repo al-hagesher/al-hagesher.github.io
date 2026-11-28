@@ -713,3 +713,37 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .fbq-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .fbq-row select { width: auto; }
 @media (max-width: 560px) { .fbq-row { grid-template-columns: 1fr auto; } .fbq-row input[data-ql] { grid-column: 1 / -1; } .fb-bar { grid-template-columns: 1fr 1.4fr 30px 20px; } }
+
+/* ---------- נעילה בקוד אישי ---------- */
+dialog.lock { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #4a2a16; color: #f4e8d8; overflow-y: auto; }
+dialog.lock::backdrop { background: #4a2a16; }
+.lock-in { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 32px 18px calc(28px + env(safe-area-inset-bottom)); text-align: center; max-width: 380px; margin: 0 auto; box-sizing: border-box; }
+.lock-in.wide { max-width: 520px; }
+.lock-logo { width: 120px; height: auto; opacity: .95; margin-bottom: 6px; }
+.lock h2 { font-family: var(--display); font-weight: 400; color: #f4e8d8; font-size: 1.6rem; margin: 0; }
+.lock-sub { margin: 0; color: rgba(244, 232, 216, .82); line-height: 1.6; font-size: .98rem; }
+.lock-sub b { color: #fff; }
+.lock-dots { display: flex; gap: 14px; margin: 10px 0 2px; direction: ltr; }
+.lock-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(244, 232, 216, .7); transition: background .12s, transform .12s; }
+.lock-dots i.on { background: #f4e8d8; border-color: #f4e8d8; transform: scale(1.08); }
+.lock-dots.shake { animation: lockShake .38s; }
+@keyframes lockShake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.lock-err { min-height: 1.4em; color: #ffc9b8; font-weight: 600; font-size: .92rem; }
+.lock-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; direction: ltr; margin-top: 4px; }
+.lock-pad button { width: 72px; height: 72px; border-radius: 50%; border: 1px solid rgba(244, 232, 216, .28); background: rgba(244, 232, 216, .08); color: #f4e8d8; font: 500 1.65rem/1 inherit; font-family: inherit; cursor: pointer; transition: background .1s; touch-action: manipulation; }
+.lock-pad button:active { background: rgba(244, 232, 216, .26); }
+.lock-pad button:focus-visible, .lock-btn:focus-visible, .lock-link:focus-visible { outline: 3px solid #f4e8d8; outline-offset: 3px; }
+.lock.busy .lock-pad { opacity: .45; pointer-events: none; }
+.lock-link { background: none; border: 0; color: #f4e8d8; text-decoration: underline; text-underline-offset: 4px; font: inherit; font-size: .95rem; padding: 10px; cursor: pointer; opacity: .9; }
+.lock-btn { min-height: 48px; padding: 10px 26px; border-radius: 12px; border: 0; background: #f4e8d8; color: #4a2a16; font: inherit; font-weight: 700; font-size: 1.02rem; cursor: pointer; }
+.lock-btn.ghost { background: transparent; color: #f4e8d8; border: 1px solid rgba(244, 232, 216, .5); font-weight: 600; min-height: 42px; padding: 8px 16px; }
+.lock-btn:disabled { opacity: .45; cursor: not-allowed; }
+.lock-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.lock-rec { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.25rem; letter-spacing: .06em; background: #f4e8d8; color: #2e1a0d; padding: 14px 16px; border-radius: 12px; word-break: break-all; user-select: all; }
+.lock-check { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; margin-top: 6px; }
+.lock-check input { width: 20px; height: 20px; accent-color: #f4e8d8; }
+.lock-input { width: 100%; max-width: 360px; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(244, 232, 216, .5); background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: 1.05rem; text-align: center; }
+.lock-input::placeholder { color: rgba(244, 232, 216, .55); }
+html.locked { overflow: hidden; }
+@media (max-height: 640px) { .lock-logo { width: 84px; } .lock-pad { grid-template-columns: repeat(3, 62px); gap: 10px; } .lock-pad button { width: 62px; height: 62px; } }
+@media (prefers-reduced-motion: reduce) { .lock-dots.shake { animation: none; } }

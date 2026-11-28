@@ -9,6 +9,7 @@
       const lastB = s.lastBackup ? U.diffDays(U.today(), s.lastBackup) : null;
       main.innerHTML = `
       ${installCard()}
+      ${securityCard()}
       ${syncCard()}
       <div class="grid g2">
         <div class="card"><div class="card-h"><h3>פרטי העסק</h3></div>
@@ -89,6 +90,9 @@
         const b = e.target.closest('[data-act]'); if (!b) return;
         const act = b.dataset.act;
         if (act.startsWith('sync')) return syncAction(act, b);
+        if (act === 'lockNow') return A.secure.lockNow();
+        if (act === 'changePin') { if (await A.secure.changePinFlow()) A.toast('הקוד הוחלף'); return; }
+        if (act === 'newRecovery') { if (await A.secure.newRecoveryFlow()) A.toast('נוצר מפתח איפוס חדש — הישן כבר לא עובד'); return; }
         if (act === 'install' && A.install.prompt) { A.install.prompt.prompt(); const r = await A.install.prompt.userChoice; A.install.prompt = null; if (r.outcome !== 'accepted') A.toast('אפשר להתקין בכל זמן מכאן'); A.refresh(); return; }
         if (act === 'backup') {
           A.download(`al-hagesher-backup-${U.today()}.json`, JSON.stringify(A.state, null, 1));
@@ -135,6 +139,21 @@
     const s = document.createElement('script'); s.src = 'assets/vendor/qrcode.min.js'; s.onload = draw; document.head.appendChild(s);
   }
 
+  /* ---------- אבטחה: נעילה בקוד והצפנה ---------- */
+  function securityCard() {
+    if (!A.secure || !A.secure.active()) return '';
+    const synced = A.sync && A.sync.enabled(), sealed = synced && A.sync.cfg().sealed;
+    return `<div class="card section"><div class="card-h"><h3>${A.icon('alert')}אבטחה ופרטיות</h3><span class="badge ok">נעול בקוד</span></div>
+      <ul class="small" style="margin:0 0 10px;padding-inline-start:18px;line-height:1.8">
+        <li>האפליקציה נפתחת רק עם הקוד שלך — בכל פתיחה, אחרי יותר מדקה ברקע, ובכל מכשיר חדש.</li>
+        <li>כל הנתונים במכשיר הזה שמורים מוצפנים.</li>
+        <li>${!synced ? 'הסנכרון כבוי — הנתונים לא יוצאים מהמכשיר.' : sealed ? 'הגיבוי בענן מוצפן: השרת שומר רק נתונים מוצפנים, ואף אחד לא יכול לקרוא אותם בלי הקוד שלך.' : 'הגיבוי בענן יוצפן בסנכרון הקרוב.'}</li>
+        <li>טופס ההזמנות והמשובים של הלקוחות עובדים כרגיל.</li>
+      </ul>
+      <div class="row"><button class="btn sm" data-act="lockNow">נעילה עכשיו</button><button class="btn sm ghost" data-act="changePin">החלפת הקוד</button><button class="btn sm ghost" data-act="newRecovery">מפתח איפוס חדש</button></div>
+      <p class="small muted" style="margin-bottom:0">שכחת את הקוד? במסך הנעילה לוחצים "שכחתי את הקוד" ומקלידים את מפתח האיפוס ששמרת. בלי הקוד ובלי מפתח האיפוס אין דרך לפתוח את הנתונים.</p></div>`;
+  }
+
   /* ---------- סנכרון בין מכשירים ---------- */
   function syncCard() {
     const S = A.sync;
@@ -145,7 +164,7 @@
       <button class="btn ghost" data-act="syncJoin">כבר הפעלתי במכשיר אחר — חיבור</button></div>`
       : `<div class="row"><button class="btn" data-act="syncJoin">${A.icon('link')}חיבור למחשב / למכשיר אחר</button>
       <button class="btn ghost" data-act="syncEnable">זה המכשיר הראשון שלי</button></div>`}
-      <p class="small muted" style="margin-bottom:0"><b>חשוב:</b> מפעילים סנכרון רק במכשיר אחד. בכל שאר המכשירים בוחרים "חיבור" וסורקים את קוד ה־QR שמופיע במכשיר הראשון (או מדביקים את קוד השחזור).</p></div>`;
+      <p class="small muted" style="margin-bottom:0"><b>חשוב:</b> מפעילים סנכרון רק במכשיר אחד. בכל שאר המכשירים בוחרים "חיבור" וסורקים את קוד ה־QR שמופיע במכשיר הראשון (או מדביקים את קוד הסנכרון).</p></div>`;
     const c = S.cfg(), link = S.pairLink();
     return `<div class="card section cables"><div class="card-h"><h3>${A.icon('cloud')}סנכרון בין הטלפון למחשב</h3><a data-sync-status class="sync-pill"></a></div>
       <div class="grid g2" style="align-items:start">
@@ -154,10 +173,10 @@
           ${link ? `<div class="row"><button class="btn sm" data-act="syncCopyLink">${A.icon('copy')}העתקת קישור חיבור</button><a class="btn sm wa" target="_blank" rel="noopener" href="${U.wa('', 'קישור לחיבור האפליקציה של על הגשר (אישי — לא להעביר): ' + link)}">${A.icon('msg')}שליחה לעצמי</a></div>` : ''}
           <div class="row"><button class="btn sm ghost" data-act="syncCopyCode">${A.icon('copy')}העתקת קוד הסנכרון</button><button class="btn sm ghost" data-act="syncNow">סנכרון עכשיו</button></div>
           <div class="notice" style="margin-top:6px">${A.icon('alert')}<div>הקישור והקוד הם המפתח לנתונים שלך — אל תשלחי אותם לאף אחד אחר.</div></div>
-          <div class="card flat" style="padding:12px"><b>${A.icon('heart', 'inl')} קוד שחזור — לשמור במקום בטוח</b>
-            <p class="small" style="margin:6px 0">אם הטלפון יוחלף, יתאפס או שהדפדפן ימחק נתונים — עם הקוד הזה הכל חוזר, בכל מכשיר. שמרי אותו בצ׳אט עם עצמך או בפתק.</p>
+          <div class="card flat" style="padding:12px"><b>${A.icon('heart', 'inl')} קוד הסנכרון — לשמור במקום בטוח</b>
+            <p class="small" style="margin:6px 0">אם הטלפון יוחלף, יתאפס או שהדפדפן ימחק נתונים — עם הקוד הזה ועם הקוד האישי שלך (6 ספרות) הכל חוזר, בכל מכשיר. שמרי אותו בפתק או במנהל סיסמאות.</p>
             <div dir="ltr" style="font-family:ui-monospace,Menlo,monospace;font-size:.82rem;word-break:break-all;background:var(--sand-2);padding:8px;border-radius:8px">${U.esc(c.code)}</div>
-            <div class="row" style="margin-top:8px"><a class="btn sm wa" target="_blank" rel="noopener" href="${U.wa('', 'קוד השחזור של אפליקציית על הגשר (אישי — לא להעביר):\n' + c.code + '\nלשחזור: באפליקציה ← הגדרות ← "יש לי כבר קוד ממכשיר אחר".')}">${A.icon('msg')}שמירה בוואטסאפ לעצמי</a></div></div>
+            <div class="row" style="margin-top:8px"><a class="btn sm wa" target="_blank" rel="noopener" href="${U.wa('', 'קוד הסנכרון של אפליקציית על הגשר (אישי — לא להעביר):\n' + c.code + '\nלשחזור: באפליקציה ← הגדרות ← "יש לי כבר קוד ממכשיר אחר".')}">${A.icon('msg')}שמירה בוואטסאפ לעצמי</a></div></div>
           <p class="small muted" style="margin:0">מכשיר זה: ${U.esc(c.device || '')} · גרסה ${c.version || 0}</p>
           <details id="histBox"><summary style="cursor:pointer;font-weight:600">${A.icon('clock', 'inl')} גרסאות קודמות בענן</summary><div id="histList" class="small muted" style="margin-top:8px">טוען…</div></details>
           <button class="btn sm danger" data-act="syncOff" style="align-self:flex-start">ניתוק המכשיר הזה מהסנכרון</button>

@@ -85,7 +85,15 @@
   };
   A.start = async () => {
     buildNav();
-    await A.load();
+    // נעילה בקוד אישי: עד שהקוד לא הוקלד, שום נתון לא נטען (וגם לא מפוענח)
+    if (A.secure && A.secure.gate) await A.secure.gate();
+    try { await A.load(); }
+    catch (e) {
+      console.error(e);
+      document.getElementById('main').innerHTML = '<div class="card"><h3>לא הצלחתי לפתוח את הנתונים</h3><p class="muted">סגרי את האפליקציה ופתחי שוב. אם זה חוזר — כתבי לי.</p></div>';
+      return;
+    }
+    if (A.secure && A.secure.afterLoad) await A.secure.afterLoad();
     A.sync && A.sync.init();
     A.form && A.form.init();
     A.fb && A.fb.init();

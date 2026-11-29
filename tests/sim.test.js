@@ -683,5 +683,35 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.ok(!X.sameAccount(before));
     let failed = false; try { await X.open(before); } catch (e) { failed = true; } assert.ok(failed, 'מפתח אחר לא פותח');
   });
+  await at('שני מכשירים: החלפת קוד / מפתח איפוס במכשיר אחד עוברת לשני, וישן לא דורס חדש', async () => {
+    const tick = () => new Promise(r => setTimeout(r, 3));
+    const data = { orders: [{ id: 'o1' }], recipes: [] }, code = 'S'.repeat(43);
+    // טלפון: יוצר חשבון ומעלה לענן
+    await X.create('482913'); const phone1 = await X.sealLocal('{"d":"phone"}'); const cloud0 = await X.sealCloud(data, code);
+    // מחשב: מצטרף מהענן
+    await X.unlockCloud(cloud0, '482913', code); const mac1 = await X.sealLocal('{"d":"mac"}');
+    assert.strictEqual(X.wrapVer(), X.wrapVer(cloud0), 'מכשיר שהצטרף — מעודכן, לא צריך להעלות שוב');
+    // טלפון: מחליף קוד ומעלה
+    await tick(); await X.unlockLocal(phone1, '482913'); await X.changePin('482913', '246802');
+    assert.notStrictEqual(X.wrapVer(), X.wrapVer(cloud0), 'אחרי החלפת קוד — צריך להעלות לענן גם בלי שינוי בנתונים');
+    const cloud1 = await X.sealCloud(data, code);
+    assert.ok(await throwsWrong(X.unlockCloud(cloud1, '482913', code)), 'מכשיר חדש: הקוד הישן כבר לא פותח');
+    // מחשב: מקבל מהענן — יודע שהקוד הוחלף, ופותח עם הקוד החדש
+    await X.unlockLocal(mac1, '482913');
+    assert.ok(X.syncWraps(cloud1).pin, 'המחשב מזהה שהקוד הוחלף');
+    await X.unlockCloud(cloud1, '246802', code);
+    assert.ok(await X.checkPin('246802') && !(await X.checkPin('482913')), 'במחשב: החדש פותח, הישן לא');
+    assert.ok(!X.syncWraps(cloud1).pin && X.wrapVer() === X.wrapVer(cloud1));
+    const mac2 = await X.sealLocal('{"d":"mac2"}');
+    // מחשב: מפתח איפוס חדש; הטלפון מקבל אותו, ועותק ישן מהענן לא מחזיר את הישן
+    await tick(); const rec = await X.newRecoveryKey('246802'); const cloud2 = await X.sealCloud(data, code);
+    const phone2 = await X.sealLocal('{"d":"phone2"}'); // (הטלפון אחרי שקיבל את cloud1)
+    await X.unlockCloud(cloud1, '246802', code);
+    assert.ok(X.syncWraps(cloud2).changed, 'הטלפון לוקח את מפתח האיפוס החדש');
+    assert.ok(!X.syncWraps(cloud1).changed, 'עותק ישן לא מחזיר את המפתח הישן');
+    assert.ok(await X.checkRecovery(cloud2, rec) && !(await X.checkRecovery(cloud1, rec)));
+    await X.recover(await X.sealLocal('{"d":3}'), rec, '913570'); // המפתח החדש עובד גם בטלפון
+    void mac2; void phone2;
+  });
   console.log(`\n${n} בדיקות עברו`);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -112,19 +112,32 @@
   async function openRow(row, code) {
     if (!row || !A.secure || !A.secure.isEnv(row.data)) { if (row) row.plain = true; return row; }
     if (!A.secure.active()) throw new Error('האפליקציה נעולה');
-    if (A.secure.sameAccount(row.data)) { A.secure.syncWraps(row.data); row.data = await A.secure.open(row.data); }
+    row.wv = A.secure.wrapVer(row.data);
+    if (A.secure.sameAccount(row.data)) {
+      const w = A.secure.syncWraps(row.data);
+      if (w.pin) await A.secure.repin(row.data, code); // הקוד הוחלף במכשיר אחר
+      else if (w.changed) await A.saveNow(); // מפתח איפוס חדש ממכשיר אחר
+      row.data = await A.secure.open(row.data);
+    }
     else row.data = await A.secure.adopt(row.data, code);
     return row;
   }
   const seal = async data => SEC() ? A.secure.sealCloud(data, cfg.code) : data;
+  // צריך להעלות עותק מוצפן: הענן עוד גלוי, או שהקוד / מפתח האיפוס הוחלפו כאן ועוד לא עלו
+  const needSealNow = () => SEC() && (!cfg.sealed || cfg.wv !== A.secure.wrapVer());
   // מבט מהיר בענן לפני פתיחת האפליקציה (מסך הנעילה)
-  S.peek = async code => (await rpc('sync_get', { p_code: code }))[0] || null;
+  // (עם הגבלת זמן — כדי שרשת איטית לא תשאיר את המסך תקוע)
+  S.peek = async code => {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ac && setTimeout(() => ac.abort(), 10000);
+    try { return (await rpc('sync_get', { p_code: code }, ac && ac.signal))[0] || null; } finally { clearTimeout(t); }
+  };
   S.cfg = () => cfg;
   S.enabled = () => !!cfg.code;
 
-  async function rpc(fn, body) {
+  async function rpc(fn, body, signal) {
     const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
-      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal
     });
     if (!r.ok) throw new Error(`${fn}: ${r.status} ${(await r.text()).slice(0, 120)}`);
     return r.json();
@@ -153,6 +166,7 @@
 
   S.syncNow = async () => {
     if (!cfg.code) return;
+    if (A.secure && A.secure.locked && A.secure.locked()) return; // מסך הקוד פתוח — מסנכרנים אחרי הפתיחה
     if (busy) { again = true; return; }
     if (!navigator.onLine) { setStatus('offline'); return; }
     busy = true; setStatus('syncing');
@@ -164,9 +178,9 @@
         if (row) {
           applying = true; A.reconcileState(A.state, A.normalize(row.data));
           try { await A.saveNow(); } finally { applying = false; }
-          base = U.clone(row.data); cfg.version = row.ver; cfg.sealed = !row.plain; await A.kvPut(BASE_KEY, base);
+          base = U.clone(row.data); cfg.version = row.ver; cfg.sealed = !row.plain; if (!row.plain) cfg.wv = row.wv; await A.kvPut(BASE_KEY, base);
           cfg.last = new Date().toISOString(); saveCfg(); S.pending = true; tryRefresh(); setStatus('ok');
-          if (row.plain && SEC()) again = true; // הענן עדיין גלוי — מצפינים אותו מיד בסבב הבא
+          if (needSealNow()) again = true; // הענן עדיין גלוי (או עם קוד ישן) — מעדכנים מיד בסבב הבא
           return;
         }
       }
@@ -174,22 +188,21 @@
       let sealedNow = false;
       for (let attempt = 0; attempt < 5; attempt++) {
         const snap = U.clone(A.state);
-        const needSeal = SEC() && !cfg.sealed;
         const rv = await rpc('sync_version', { p_code: cfg.code });
         let merged = snap, remoteVer = rv == null ? 0 : rv;
         if (rv != null && rv === cfg.version) {
-          if (base && eq(snap, base) && !needSeal) break; // אין שינוי בשום צד
+          if (base && eq(snap, base) && !needSealNow()) break; // אין שינוי בשום צד
         } else if (rv != null) {
           const row = await openRow((await rpc('sync_get', { p_code: cfg.code }))[0], cfg.code);
           if (!row) continue;
           remoteVer = row.ver;
-          if (row.plain) cfg.sealed = false; else if (SEC()) cfg.sealed = true;
+          if (row.plain) cfg.sealed = false; else if (SEC()) { cfg.sealed = true; cfg.wv = row.wv; }
           merged = A.syncMerge(base, snap, row.data);
           if (!eq(merged, snap)) merged = await applyLocal(merged, snap);
-          if (eq(merged, row.data) && !(SEC() && !cfg.sealed)) { base = row.data; cfg.version = remoteVer; break; }
+          if (eq(merged, row.data) && !needSealNow()) { base = row.data; cfg.version = remoteVer; break; }
         }
         const res = (await rpc('sync_put', { p_code: cfg.code, p_data: await seal(merged), p_base: remoteVer, p_device: cfg.device || deviceName() }))[0];
-        if (res && res.ok) { base = U.clone(merged); cfg.version = res.ver; if (SEC() && !cfg.sealed) { cfg.sealed = true; sealedNow = true; } break; }
+        if (res && res.ok) { base = U.clone(merged); cfg.version = res.ver; if (SEC()) { if (!cfg.sealed) sealedNow = true; cfg.sealed = true; cfg.wv = A.secure.wrapVer(); } break; }
         // מכשיר אחר עדכן בדיוק עכשיו — מנסים שוב
       }
       await A.kvPut(BASE_KEY, base);
@@ -229,7 +242,7 @@
       next = A.syncMerge(null, local, row.data);
       next.settings = Object.assign({}, local.settings, row.data.settings, { nextOrderNum: next.settings.nextOrderNum });
     }
-    cfg = { code, version: row.ver, device: deviceName(), sealed: !row.plain }; saveCfg();
+    cfg = { code, version: row.ver, device: deviceName(), sealed: !row.plain, wv: row.wv }; saveCfg();
     base = U.clone(row.data); await A.kvPut(BASE_KEY, base);
     applying = true; A.state = next;
     try { await A.saveNow(); } finally { applying = false; }

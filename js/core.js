@@ -261,10 +261,11 @@
     return A.state;
   };
   // כמה לשוניות פתוחות באותו מכשיר: כל שמירה מודיעה לאחרות, והן טוענות את המצב העדכני
+  // (saved2 — לשונית ישנה מלפני הנעילה לא מבינה נתונים מוצפנים, ולכן לא מקבלת את ההודעה)
   const TAB = Math.random().toString(36).slice(2);
   let bc = null; try { bc = new root.BroadcastChannel('al-hagesher'); } catch (e) { }
   if (bc) bc.onmessage = async ev => {
-    if (!ev.data || ev.data.from === TAB || ev.data.t !== 'saved') return;
+    if (!ev.data || ev.data.from === TAB || ev.data.t !== 'saved2') return;
     let s = null; try { s = await openV(await A.rawGet()); } catch (e) { return; }
     if (!s || !A.state) return;
     if (A.reconcileState) A.reconcileState(A.state, A.normalize(s)); else A.state = A.normalize(s);
@@ -278,7 +279,7 @@
     const v = SEC() ? await A.secure.sealLocal(json) : JSON.parse(json);
     try { await idbPut(v); }
     catch (e) { try { root.localStorage.setItem(DB, SEC() ? JSON.stringify(v) : json); } catch (e2) { A.onSaveError && A.onSaveError(e2); } }
-    try { bc && bc.postMessage({ t: 'saved', from: TAB }); } catch (e) { }
+    try { bc && bc.postMessage({ t: 'saved2', from: TAB }); } catch (e) { }
     (A.saveHooks || []).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
   };
   // שמירה מושהית קצרה, אבל אף פעם לא הולכת לאיבוד: נשמרת מיד כשהאפליקציה נסגרת או עוברת לרקע

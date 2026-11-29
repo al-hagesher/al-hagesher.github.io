@@ -33,12 +33,13 @@
   X.validPin = pin => /^\d{6}$/.test(String(pin || ''));
 
   // המצב בזיכרון אחרי פתיחה: מפתח הנתונים, והעטיפות שלו
+  // pv / rv — מתי הוחלף הקוד / מפתח האיפוס (כדי שמכשיר אחר יידע שיש חדש יותר, ולא יחזיר את הישן)
   let K = null, pinMem = '';
   const wcCache = {};
   X.active = () => !!K;
   X.hasAccount = () => !!K;
   async function setKey(raw, acct, pin) {
-    K = { raw, key: await dataKey(raw), salt: acct.salt, wl: acct.wl, wr: acct.wr };
+    K = { raw, key: await dataKey(raw), salt: acct.salt, wl: acct.wl, wr: acct.wr, pv: +acct.pv || 0, rv: +acct.rv || 0 };
     pinMem = pin || pinMem;
     Object.keys(wcCache).forEach(k => delete wcCache[k]);
   }
@@ -48,7 +49,7 @@
     const raw = rand(32), salt = b64(rand(16)), recovery = X.newRecovery();
     const wl = await enc(await kek(S_PIN(pin), salt, ITER), raw);
     const wr = await enc(await kek(S_REC(recovery), salt, ITER_REC), raw);
-    await setKey(raw, { salt, wl, wr }, pin);
+    await setKey(raw, { salt, wl, wr, pv: Date.now(), rv: Date.now() }, pin);
     return recovery;
   };
   // פתיחה במכשיר הזה (קוד אישי)
@@ -60,14 +61,18 @@
   X.unlockCloud = async (env, pin, code) => {
     let raw; try { raw = await dec(await kek(S_CLOUD(pin, code), env.salt, ITER), env.wc); } catch (e) { throw Object.assign(new Error('קוד שגוי'), { wrong: true }); }
     const wl = await enc(await kek(S_PIN(pin), env.salt, ITER), raw);
-    await setKey(raw, { salt: env.salt, wl, wr: env.wr }, pin);
+    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: env.pv, rv: env.rv }, pin);
+  };
+  // בדיקת מפתח איפוס בלבד (לפני שבוחרים קוד חדש — כדי לא לבחור קוד פעמיים לחינם)
+  X.checkRecovery = async (env, recovery) => {
+    try { await dec(await kek(S_REC(recovery), env.salt, ITER_REC), env.wr); return true; } catch (e) { return false; }
   };
   // שכחתי את הקוד: מפתח האיפוס פותח, ובוחרים קוד חדש
   X.recover = async (env, recovery, newPin) => {
     if (!X.validPin(newPin)) throw new Error('קוד לא תקין');
     let raw; try { raw = await dec(await kek(S_REC(recovery), env.salt, ITER_REC), env.wr); } catch (e) { throw Object.assign(new Error('מפתח האיפוס לא נכון'), { wrong: true }); }
     const wl = await enc(await kek(S_PIN(newPin), env.salt, ITER), raw);
-    await setKey(raw, { salt: env.salt, wl, wr: env.wr }, newPin);
+    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: Date.now(), rv: env.rv }, newPin);
   };
   // בדיקת הקוד בלי לשנות כלום (לנעילה כשחוזרים לאפליקציה)
   X.checkPin = async pin => { if (!K) return false; try { await dec(await kek(S_PIN(pin), K.salt, ITER), K.wl); return true; } catch (e) { return false; } };
@@ -75,28 +80,37 @@
   X.changePin = async (oldPin, newPin) => {
     if (!K || !X.validPin(newPin)) throw new Error('קוד לא תקין');
     if (!await X.checkPin(oldPin)) throw Object.assign(new Error('הקוד הנוכחי שגוי'), { wrong: true });
-    K.wl = await enc(await kek(S_PIN(newPin), K.salt, ITER), K.raw); pinMem = newPin;
+    K.wl = await enc(await kek(S_PIN(newPin), K.salt, ITER), K.raw); pinMem = newPin; K.pv = Date.now();
     Object.keys(wcCache).forEach(k => delete wcCache[k]);
   };
   // מפתח איפוס חדש (הישן מפסיק לעבוד במכשירים שיתעדכנו מהענן)
   X.newRecoveryKey = async pin => {
     if (!await X.checkPin(pin)) throw Object.assign(new Error('קוד שגוי'), { wrong: true });
     const recovery = X.newRecovery();
-    K.wr = await enc(await kek(S_REC(recovery), K.salt, ITER_REC), K.raw);
+    K.wr = await enc(await kek(S_REC(recovery), K.salt, ITER_REC), K.raw); K.rv = Date.now();
     return recovery;
   };
   const sealWith = async (obj, extra) => Object.assign({ ag: TAG }, extra, await enc(K.key, te.encode(typeof obj === 'string' ? obj : JSON.stringify(obj))));
   X.open = async env => JSON.parse(td.decode(await dec(K.key, env)));
-  X.sealLocal = json => sealWith(json, { salt: K.salt, wl: K.wl, wr: K.wr });
+  X.sealLocal = json => sealWith(json, { salt: K.salt, wl: K.wl, wr: K.wr, pv: K.pv, rv: K.rv });
   X.sealKv = v => sealWith(v, {});
   X.sealCloud = async (obj, code) => {
     if (!wcCache[code]) wcCache[code] = await enc(await kek(S_CLOUD(pinMem, code), K.salt, ITER), K.raw);
     const n = { orders: (obj.orders || []).length, recipes: (obj.recipes || []).length };
-    return sealWith(obj, { salt: K.salt, wc: wcCache[code], wr: K.wr, n });
+    return sealWith(obj, { salt: K.salt, wc: wcCache[code], wr: K.wr, pv: K.pv, rv: K.rv, n });
   };
-  // עטיפות מהענן (למשל מפתח איפוס שהוחלף במכשיר אחר) — מתעדכנות גם כאן
-  X.syncWraps = env => { if (K && env && env.salt === K.salt && env.wr && JSON.stringify(env.wr) !== JSON.stringify(K.wr)) K.wr = env.wr; };
+  // עטיפות מהענן: מפתח איפוס חדש יותר — נלקח; קוד שהוחלף במכשיר אחר — מחזיר pin:true (צריך להקליד את הקוד החדש).
+  // מה שישן יותר מהמצב כאן — לא נוגעים (כך מכשיר שלא התעדכן לא מחזיר קוד/מפתח ישן)
+  X.syncWraps = env => {
+    const r = { changed: false, pin: false };
+    if (!K || !env || env.salt !== K.salt) return r;
+    if (env.wr && (+env.rv || 0) > K.rv) { K.wr = env.wr; K.rv = +env.rv; r.changed = true; }
+    if ((+env.pv || 0) > K.pv) r.pin = true;
+    return r;
+  };
   X.sameAccount = env => !!(K && env && env.salt === K.salt);
+  // "גרסת" הקוד ומפתח האיפוס — כשהיא שונה ממה שבענן, הסנכרון מעלה עותק מעודכן גם בלי שינוי בנתונים
+  X.wrapVer = env => env ? `${+env.pv || 0}:${+env.rv || 0}` : K ? `${K.pv}:${K.rv}` : '';
 
   if (typeof document === 'undefined') return; // סביבת בדיקות
 
@@ -206,12 +220,15 @@
     });
   }
   // בחירת קוד חדש (פעמיים)
-  async function choosePin(title = 'בחרי קוד של 6 ספרות', sub = 'הקוד יידרש בכל פתיחה של האפליקציה, ובכל מכשיר חדש.') {
+  async function choosePin(title = 'בחרי קוד של 6 ספרות', sub = 'הקוד יידרש בכל פתיחה של האפליקציה, ובכל מכשיר חדש.', cancelable) {
     let note = '';
+    const links = cancelable ? [{ label: 'ביטול', run: d => d(null) }] : [];
     for (;;) {
-      const first = await pinPad({ title, sub: note || sub, check: async p => { if (weakPin(p)) throw new Error('הקוד קל מדי לניחוש — בלי ספרות זהות ובלי רצף. נסי קוד אחר'); } });
+      const first = await pinPad({ title, sub: note || sub, links, check: async p => { if (weakPin(p)) throw new Error('הקוד קל מדי לניחוש — בלי ספרות זהות ובלי רצף. נסי קוד אחר'); } });
+      if (!first) return null;
       let match = true;
-      await pinPad({ title: 'הקלידי את הקוד שוב', sub: 'לאישור', check: async p => { match = p === first; } });
+      const second = await pinPad({ title: 'הקלידי את הקוד שוב', sub: 'לאישור', links, check: async p => { match = p === first; } });
+      if (!second) return null;
       if (match) return first;
       note = '<b>הקודים לא תאמו</b> — נבחר שוב.';
     }
@@ -246,7 +263,11 @@
     let rec = '';
     await textScreen({
       title: 'איפוס הקוד', sub: 'הקלידי את מפתח האיפוס ששמרת (20 אותיות ומספרים).', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX', button: 'המשך',
-      check: async v => { if (X.normRec(v).length !== 20) throw new Error('המפתח צריך להיות 20 תווים'); rec = v; return true; }
+      check: async v => {
+        if (X.normRec(v).length !== 20) throw new Error('המפתח צריך להיות 20 תווים');
+        if (!await X.checkRecovery(env, v)) throw new Error('מפתח האיפוס לא נכון — בדקי שהעתקת את כל 20 התווים');
+        rec = v; return true;
+      }
     });
     const pin = await choosePin('בחרי קוד חדש של 6 ספרות');
     overlay().innerHTML = '<div class="lock-in"><h2>פותחת…</h2></div>';
@@ -263,9 +284,9 @@
     await pinPad({ title: 'הקלידי את הקוד', check: p => X.unlockLocal(env, p), links: [forgotLink(env)] });
   }
   // מכשיר חדש / מכשיר שעוד לא עודכן — הנתונים בענן כבר מוצפנים
-  async function cloudFlow(env, code, why) {
+  async function cloudFlow(env, code, why, sub) {
     await pinPad({
-      title: why || 'הקלידי את הקוד שלך', sub: 'אותו קוד של 6 ספרות שבחרת במכשיר הראשון.',
+      title: why || 'הקלידי את הקוד שלך', sub: sub || 'אותו קוד של 6 ספרות שבחרת במכשיר הראשון.',
       check: p => X.unlockCloud(env, p, code), links: [forgotLink(env)]
     });
   }
@@ -355,35 +376,47 @@
       hiddenAt = 0;
     });
   }
+  X.locked = () => !!el; // מסך נעילה/קוד פתוח כרגע
   X.lockNow = async () => {
-    if (!K || relocking) return;
+    if (!K || relocking || el) return;
     relocking = true;
     try {
       await pinPad({ title: 'הקלידי את הקוד', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); },
-        links: [{ label: 'שכחתי את הקוד', run: async done => { const env = { salt: K.salt, wl: K.wl, wr: K.wr }; await recoverFlow(env); await A.saveNow(); done('recovered'); } }] });
-    } finally { closeOverlay(); relocking = false; }
+        links: [{ label: 'שכחתי את הקוד', run: async done => { const env = { salt: K.salt, wl: K.wl, wr: K.wr, rv: K.rv }; await recoverFlow(env); await A.saveNow(); done('recovered'); } }] });
+    } finally { closeOverlay(); relocking = false; syncSoon(); }
   };
+  // אחרי שמסך הקוד נסגר — סנכרון (בזמן שהמסך פתוח הסנכרון ממתין)
+  const syncSoon = () => { try { A.sync && A.sync.enabled() && setTimeout(A.sync.syncNow, 50); } catch (e) { } };
   // ממשק הגדרות: החלפת קוד ומפתח איפוס חדש
   X.changePinFlow = async () => {
-    let oldPin = '';
+    let oldPin = '', done = false;
     try {
       await pinPad({ title: 'הקוד הנוכחי', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); oldPin = p; },
-        links: [{ label: 'ביטול', run: done => done(null) }] });
+        links: [{ label: 'ביטול', run: d => d(null) }] });
       if (!oldPin) return false;
-      const pin = await choosePin('בחרי קוד חדש של 6 ספרות', 'הקוד החדש יחליף את הקוד הנוכחי במכשיר הזה ובמכשירים חדשים.');
+      const pin = await choosePin('בחרי קוד חדש של 6 ספרות', 'הקוד החדש יחליף את הקוד הנוכחי בכל המכשירים.', true);
+      if (!pin) return false;
       await X.changePin(oldPin, pin);
-      await A.saveNow(); A.sync && A.sync.enabled() && A.sync.syncNow();
+      await A.saveNow(); done = true;
       return true;
-    } finally { closeOverlay(); }
+    } finally { closeOverlay(); if (done) syncSoon(); }
   };
   X.newRecoveryFlow = async () => {
-    let rec = null;
+    let rec = null, done = false;
     try {
-      await pinPad({ title: 'הקלידי את הקוד', sub: 'כדי ליצור מפתח איפוס חדש', check: async p => { rec = await X.newRecoveryKey(p); }, links: [{ label: 'ביטול', run: done => done(null) }] });
+      await pinPad({ title: 'הקלידי את הקוד', sub: 'כדי ליצור מפתח איפוס חדש', check: async p => { rec = await X.newRecoveryKey(p); }, links: [{ label: 'ביטול', run: d => d(null) }] });
       if (!rec) return false;
+      await A.saveNow(); done = true; // נשמר מיד — גם אם האפליקציה תיסגר במסך הבא
       await showRecovery(rec, true);
-      await A.saveNow(); A.sync && A.sync.enabled() && A.sync.syncNow();
       return true;
+    } finally { closeOverlay(); if (done) syncSoon(); }
+  };
+  // הקוד הוחלף במכשיר אחר: אם הקוד שהוקלד כאן עדיין פותח — ממשיכים בשקט; אחרת מבקשים את הקוד החדש
+  X.repin = async (env, code) => {
+    if (pinMem) { try { await X.unlockCloud(env, pinMem, code); await A.saveNow(); return; } catch (e) { } }
+    try {
+      await cloudFlow(env, code, 'הקוד הוחלף', 'הקוד של 6 הספרות הוחלף במכשיר אחר. הקלידי את הקוד החדש — מעכשיו הוא יפתח גם כאן.');
+      await A.saveNow();
     } finally { closeOverlay(); }
   };
   // הענן נעול במפתח אחר (נבחר קוד בשני מכשירים בנפרד) — מאמצים את המפתח מהענן

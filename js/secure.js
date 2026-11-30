@@ -88,11 +88,20 @@
   X.changePin = async (oldPin, newPin) => {
     if (!K || !X.validPin(newPin)) throw new Error('קוד לא תקין');
     if (!await X.checkPin(oldPin)) throw Object.assign(new Error('הקוד הנוכחי שגוי'), { wrong: true });
+    await X.setNewPin(newPin);
+  };
+  // קוד חדש כשהאפליקציה כבר פתוחה (אחרי אימות — קוד ישן, טביעת אצבע או מפתח איפוס)
+  X.setNewPin = async newPin => {
+    if (!K || !X.validPin(newPin)) throw new Error('קוד לא תקין');
     K.wl = await enc(await kek(S_PIN(newPin), K.salt, ITER), K.raw); pinMem = newPin; K.pv = Date.now(); K.wcs = {};
   };
   // מפתח איפוס חדש (הישן מפסיק לעבוד במכשירים שיתעדכנו מהענן)
   X.newRecoveryKey = async pin => {
     if (!await X.checkPin(pin)) throw Object.assign(new Error('קוד שגוי'), { wrong: true });
+    return X.makeRecovery();
+  };
+  X.makeRecovery = async () => {
+    if (!K) throw new Error('האפליקציה נעולה');
     const recovery = X.newRecovery();
     K.wr = await enc(await kek(S_REC(recovery), K.salt, ITER_REC), K.raw); K.rv = Date.now();
     return recovery;
@@ -316,7 +325,7 @@
         <h2 id="lockT">${again ? 'מפתח איפוס חדש' : 'מפתח איפוס — למקרה ששוכחים את הקוד'}</h2>
         <p class="lock-sub">אם תשכחי את הקוד של 6 הספרות, רק המפתח הזה יאפשר לפתוח את הנתונים. <b>אין שום דרך אחרת</b> — גם לא אצלי.<br>שמרי אותו במקום בטוח מחוץ לאפליקציה: מודפס, בפתק במגירה, או במנהל סיסמאות.</p>
         <div class="lock-rec" dir="ltr">${esc(recovery)}</div>
-        <div class="lock-row"><button type="button" class="lock-btn ghost" data-copy>העתקה</button><button type="button" class="lock-btn ghost" data-dl>שמירה כקובץ</button><button type="button" class="lock-btn ghost" data-print>הדפסה</button></div>
+        <div class="lock-row">${navigator.share ? '<button type="button" class="lock-btn" data-share>שליחה לעצמי (מייל / וואטסאפ / Drive)</button>' : ''}<button type="button" class="lock-btn ghost" data-copy>העתקה</button><button type="button" class="lock-btn ghost" data-dl>שמירה כקובץ</button><button type="button" class="lock-btn ghost" data-print>הדפסה</button></div>
         <label class="lock-check"><input type="checkbox" data-ok> שמרתי את מפתח האיפוס במקום בטוח</label>
         <button type="button" class="lock-btn" data-go disabled>המשך</button>
       </div>`;
@@ -324,6 +333,7 @@
       ok.onchange = () => { go.disabled = !ok.checked; };
       const text = `מפתח האיפוס של אפליקציית "על הגשר"\n\n${recovery}\n\nמשמש רק אם שוכחים את הקוד של 6 הספרות.\nלא לשלוח לאף אחד.`;
       box.onclick = async e => {
+        if (e.target.closest('[data-share]')) { try { await navigator.share({ title: 'מפתח איפוס — על הגשר', text }); e.target.closest('[data-share]').textContent = 'נשלח ✓'; } catch (er) { } }
         if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(recovery); e.target.textContent = 'הועתק ✓'; } catch (er) { e.target.textContent = 'לא הצלחתי להעתיק'; } }
         if (e.target.closest('[data-dl]')) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = 'מפתח-איפוס-על-הגשר.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
         if (e.target.closest('[data-print]')) { const w = root.open('', '_blank'); if (w) { w.document.write(`<pre dir="rtl" style="font:20px sans-serif;white-space:pre-wrap">${esc(text)}</pre>`); w.document.close(); w.print(); } }
@@ -352,7 +362,32 @@
       return recoverFlow(env);
     }
   }
-  const forgotLink = env => ({ label: 'שכחתי את הקוד', run: async done => { await recoverFlow(env); done('recovered'); } });
+  // שכחתי את הקוד: אם יש טביעת אצבע במכשיר הזה — הכי פשוט: מזהים אותך ובוחרים קוד חדש. אחרת — מפתח האיפוס
+  async function forgotFlow(env, unlocked) {
+    const b = unlocked ? (K && K.bio) : X.bioOf(env);
+    if (b) {
+      for (;;) {
+        const c = await notice({ title: 'איפוס הקוד', sub: 'הדרך הכי פשוטה: אימות בטביעת אצבע, ואז בוחרים קוד חדש.',
+          buttons: [{ label: bioLabel().replace('פתיחה', 'אימות'), value: 'bio' }, { label: 'יש לי את מפתח האיפוס', value: 'rec', link: true }] });
+        if (c === 'rec') break;
+        try {
+          const prf = await bioGet(b);
+          if (unlocked) { if (!await X.checkBio(prf)) throw Object.assign(new Error('x'), { msg: 'הזיהוי לא הצליח' }); }
+          else await X.unlockBio(env, prf);
+        } catch (e) {
+          if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) continue;
+          await notice({ title: 'האימות לא הצליח', sub: esc((e && e.msg) || 'אפשר לנסות שוב, או להשתמש במפתח האיפוס.'), buttons: [{ label: 'חזרה', value: 1 }] });
+          continue;
+        }
+        const pin = await choosePin('בחרי קוד חדש של 6 ספרות');
+        overlay().innerHTML = '<div class="lock-in"><h2>שומרת…</h2></div>';
+        await X.setNewPin(pin); X.needSave = true;
+        return;
+      }
+    }
+    await recoverFlow(env);
+  }
+  const forgotLink = env => ({ label: 'שכחתי את הקוד', run: async done => { await forgotFlow(env, false); done('recovered'); } });
 
   /* ---------- טביעת אצבע: חיבור לחיישן של המכשיר ---------- */
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -561,21 +596,23 @@
       const b = K.bio;
       await pinPad({ title: 'הקלידי את הקוד', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); },
         bio: b ? { label: bioLabel(), auto: !isIOS, run: async () => { const prf = await bioGet(b); if (!await X.checkBio(prf)) throw Object.assign(new Error('x'), { msg: 'הזיהוי לא הצליח — הקלידי את הקוד' }); } } : null,
-        links: [{ label: 'שכחתי את הקוד', run: async done => { const env = { salt: K.salt, wl: K.wl, wr: K.wr, rv: K.rv }; await recoverFlow(env); await A.saveNow(); done('recovered'); } }] });
+        links: [{ label: 'שכחתי את הקוד', run: async done => { const env = { salt: K.salt, wl: K.wl, wr: K.wr, rv: K.rv }; await forgotFlow(env, true); await A.saveNow(); done('recovered'); } }] });
     } finally { closeOverlay(); relocking = false; syncSoon(); }
   };
   // אחרי שמסך הקוד נסגר — סנכרון (בזמן שהמסך פתוח הסנכרון ממתין)
   const syncSoon = () => { try { A.sync && A.sync.enabled() && setTimeout(A.sync.syncNow, 50); } catch (e) { } };
   // ממשק הגדרות: החלפת קוד ומפתח איפוס חדש
+  // אימות בטביעת אצבע במקום הקוד הנוכחי (כשהאפליקציה פתוחה) — כך אפשר להחליף קוד גם אם שכחת אותו
+  const bioVerify = () => K && K.bio ? { label: 'אימות בטביעת אצבע (שכחתי את הקוד)', auto: false, run: async () => { const prf = await bioGet(K.bio); if (!await X.checkBio(prf)) throw Object.assign(new Error('x'), { msg: 'הזיהוי לא הצליח' }); } } : null;
   X.changePinFlow = async () => {
     let oldPin = '', done = false;
     try {
-      await pinPad({ title: 'הקוד הנוכחי', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); oldPin = p; },
-        links: [{ label: 'ביטול', run: d => d(null) }] });
-      if (!oldPin) return false;
+      const r = await pinPad({ title: 'הקוד הנוכחי', sub: K && K.bio ? 'שכחת אותו? אפשר לאמת בטביעת אצבע.' : '', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); oldPin = p; },
+        bio: bioVerify(), links: [{ label: 'ביטול', run: d => d(null) }] });
+      if (!oldPin && r !== 'bio') return false;
       const pin = await choosePin('בחרי קוד חדש של 6 ספרות', 'הקוד החדש יחליף את הקוד הנוכחי בכל המכשירים.', true);
       if (!pin) return false;
-      await X.changePin(oldPin, pin);
+      await X.setNewPin(pin);
       await A.saveNow(); done = true;
       return true;
     } finally { closeOverlay(); if (done) syncSoon(); }
@@ -583,7 +620,8 @@
   X.newRecoveryFlow = async () => {
     let rec = null, done = false;
     try {
-      await pinPad({ title: 'הקלידי את הקוד', sub: 'כדי ליצור מפתח איפוס חדש', check: async p => { rec = await X.newRecoveryKey(p); }, links: [{ label: 'ביטול', run: d => d(null) }] });
+      const r = await pinPad({ title: 'הקלידי את הקוד', sub: 'כדי ליצור מפתח איפוס חדש', check: async p => { rec = await X.newRecoveryKey(p); }, bio: bioVerify(), links: [{ label: 'ביטול', run: d => d(null) }] });
+      if (r === 'bio') rec = await X.makeRecovery();
       if (!rec) return false;
       await A.saveNow(); done = true; // נשמר מיד — גם אם האפליקציה תיסגר במסך הבא
       await showRecovery(rec, true);

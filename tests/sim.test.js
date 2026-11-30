@@ -741,6 +741,10 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     const hk2 = await C.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     assert.ok(!(await X.handoffOpen(local2, hk2, pack, 500)), 'מפתח זמני אחר — לא נפתח');
     assert.ok(await X.handoffOpen(local2, hk, pack, 500)); assert.deepStrictEqual(await X.open(local2), { x: 2 });
+    // שכחתי את הקוד + טביעת אצבע: פותחים בטביעת אצבע ובוחרים קוד חדש — הישן כבר לא עובד, החדש כן, והנתונים נשארים
+    await X.unlockBio(local2, prf); await X.setNewPin('583920'); const local3 = await X.sealLocal('{"x":3}');
+    assert.ok(await throwsWrong(X.unlockLocal(local3, '246802')));
+    await X.unlockLocal(local3, '583920'); assert.deepStrictEqual(await X.open(local3), { x: 3 }); assert.ok(X.hasBio());
     X.clearBio(); assert.ok(!X.hasBio() && !(await X.sealLocal('{}')).bio);
   });
   console.log(`\n${n} בדיקות עברו`);

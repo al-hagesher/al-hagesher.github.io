@@ -159,7 +159,7 @@
       ${root.PublicKeyCredential ? `<div class="row" style="align-items:center;margin-bottom:10px;gap:10px"><b>טביעת אצבע / Face ID:</b> ${A.secure.hasBio() ? `<span class="badge ok">פעיל במכשיר הזה</span><button class="btn sm ghost" data-act="bioOff">כיבוי</button>` : `<span class="badge">כבוי</span><button class="btn sm" data-act="bioOn">הפעלה</button>`}</div>` : ''}
       <label class="field" style="max-width:420px;margin-bottom:10px"><span>מתי לבקש את הקוד שוב</span><select data-relock>${RL.map(([v, l]) => `<option value="${v}"${v === rl ? ' selected' : ''}>${l}</option>`).join('')}</select><small>ההגדרה נשמרת לכל מכשיר בנפרד.</small></label>
       <div class="row"><button class="btn sm" data-act="lockNow">נעילה עכשיו</button><button class="btn sm ghost" data-act="changePin">החלפת הקוד</button><button class="btn sm ghost" data-act="newRecovery">מפתח איפוס חדש</button></div>
-      <p class="small muted" style="margin-bottom:0">שכחת את הקוד? במסך הנעילה לוחצים "שכחתי את הקוד" ומקלידים את מפתח האיפוס ששמרת. בלי הקוד ובלי מפתח האיפוס אין דרך לפתוח את הנתונים.</p></div>`;
+      <p class="small muted" style="margin-bottom:0">שכחת את הקוד? במסך הנעילה לוחצים "שכחתי את הקוד": עם טביעת אצבע מופעלת — מאמתים בטביעת אצבע ובוחרים קוד חדש; אחרת — מקלידים את מפתח האיפוס. כדאי להפעיל טביעת אצבע בכל מכשיר — זו דרך האיפוס הכי פשוטה.</p></div>`;
   }
 
   /* ---------- סנכרון בין מכשירים ---------- */

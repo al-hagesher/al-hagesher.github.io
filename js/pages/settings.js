@@ -177,6 +177,7 @@
     return `<div class="card section cables"><div class="card-h"><h3>${A.icon('cloud')}סנכרון בין הטלפון למחשב</h3><a data-sync-status class="sync-pill"></a></div>
       <div class="grid g2" style="align-items:start">
         <div class="stack">
+          ${S.status === 'error' || S.status === 'offline' ? `<div class="notice bad">${A.icon('alert')}<div><b>${S.status === 'offline' ? 'אין חיבור לאינטרנט' : 'שגיאת סנכרון'}</b><div class="small" dir="auto" style="word-break:break-word">${U.esc(S.error || '')}</div><div class="small muted">גרסה ${U.esc(A.VERSION || '')}</div></div></div>` : ''}
           <p style="margin:0">הסנכרון פעיל. כדי לחבר מכשיר נוסף, ${link ? 'סרקי את הקוד במצלמה של הטלפון, או שלחי לעצמך את הקישור' : 'פתחי בו את האפליקציה והדביקי את הקוד'}:</p>
           ${link ? `<div class="row"><button class="btn sm" data-act="syncCopyLink">${A.icon('copy')}העתקת קישור חיבור</button><a class="btn sm wa" target="_blank" rel="noopener" href="${U.wa('', 'קישור לחיבור האפליקציה של על הגשר (אישי — לא להעביר): ' + link)}">${A.icon('msg')}שליחה לעצמי</a></div>` : ''}
           <div class="row"><button class="btn sm ghost" data-act="syncCopyCode">${A.icon('copy')}העתקת קוד הסנכרון</button><button class="btn sm ghost" data-act="syncNow">סנכרון עכשיו</button></div>

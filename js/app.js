@@ -73,6 +73,7 @@
 
   // גרסה חדשה באתר: מרעננים לבד (כשאין חלון עריכה פתוח), כדי שגרסה ישנה שנשארה פתוחה לא תשמור טופס ישן
   const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+  A.VERSION = VER;
   A.checkUpdate = async () => {
     if (!VER || !location.protocol.startsWith('http') || !navigator.onLine) return;
     try {

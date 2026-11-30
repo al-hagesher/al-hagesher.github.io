@@ -183,7 +183,10 @@
     if (!navigator.onLine) { setStatus('offline'); return; }
     busy = true; setStatus('syncing');
     try {
-      if (base === null) base = (await A.kvGet(BASE_KEY)) || null;
+      if (base === null) {
+        // בסיס ההשוואה לא נפתח (למשל נשמר במפתח קודם) — ממשיכים בלעדיו, ומושכים מהענן כדי למזג בבטחה
+        try { base = (await A.kvGet(BASE_KEY)) || null; } catch (e) { console.warn('sync base unreadable', e); base = null; cfg.version = -1; }
+      }
       // מכשיר שהנתונים המקומיים שלו נמחקו (או חדש) אבל עדיין מחובר — מקבל את הכל מהענן, בלי כפילויות
       if (!base && A.isFreshState(A.state)) {
         const row = await openRow((await rpc('sync_get', { p_code: cfg.code }))[0], cfg.code);
@@ -225,7 +228,8 @@
       setStatus('ok');
     } catch (e) {
       console.warn('sync failed', e);
-      setStatus(navigator.onLine ? 'error' : 'offline', e.message);
+      const net = e && e.name === 'TypeError' && /fetch|network|Load failed/i.test(e.message || '');
+      setStatus(navigator.onLine ? 'error' : 'offline', net ? 'לא מצליחה להגיע לשרת (atyvnyfadjzedcdrrwpl.supabase.co). אם יש סינון אינטרנט — צריך לאשר בו את הכתובת הזאת.' : (e && (e.message || e.name)) || 'שגיאה');
     } finally {
       busy = false;
       if (again) { again = false; setTimeout(S.syncNow, 300); }

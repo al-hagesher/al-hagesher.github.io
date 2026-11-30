@@ -178,7 +178,8 @@
   // המסך הוא <dialog> פתוח במצב modal — כך הוא מעל הכל, גם מעל חלון עריכה פתוח (שלא נסגר ולא מאבד שינויים)
   let el = null;
   function overlay() {
-    if (el) return el;
+    // מסך חדש באותו חלון: מנקים "בודקת…" מהמסך הקודם — אחרת הלחיצות במסך הבא חסומות (באג: "הקלידי שוב" לא הגיב בטלפון)
+    if (el) { el.classList.remove('busy'); return el; }
     el = document.createElement('dialog');
     el.id = 'lock'; el.className = 'lock';
     el.addEventListener('cancel', e => e.preventDefault()); // Esc לא סוגר את הנעילה
@@ -241,6 +242,7 @@
         busy = true; box.classList.add('busy'); err.textContent = 'בודקת…';
         try {
           await check(pin);
+          box.classList.remove('busy');
           setFails({ n: 0, until: 0 }); document.removeEventListener('keydown', onKey); resolve(pin);
         } catch (e) {
           busy = false; box.classList.remove('busy');

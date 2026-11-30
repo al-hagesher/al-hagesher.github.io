@@ -71,6 +71,7 @@
       main.onchange = async e => {
         const f = e.target;
         if (f.matches('[data-restore]') && f.files[0]) return restore(f.files[0]);
+        if (f.matches('[data-relock]')) { A.secure.setRelockMin(+f.value); A.refresh(); A.toast('נשמר'); return; }
         if (f.dataset.area != null) { const v = f.value.trim(); if (v) { A.state.wheel.areas[+f.dataset.area] = v; A.save(); A.toast('נשמר'); } return; }
         if (!f.name) return;
         let v = f.type === 'number' ? U.num(f.value) : f.value.trim();
@@ -143,13 +144,16 @@
   function securityCard() {
     if (!A.secure || !A.secure.active()) return '';
     const synced = A.sync && A.sync.enabled(), sealed = synced && A.sync.cfg().sealed;
+    const rl = A.secure.relockMin();
+    const RL = [[0, 'רק כשסוגרים את האפליקציה או יוצאים מהדף'], [1, 'גם אחרי דקה ברקע'], [5, 'גם אחרי 5 דקות ברקע'], [15, 'גם אחרי רבע שעה ברקע'], [60, 'גם אחרי שעה ברקע']];
     return `<div class="card section"><div class="card-h"><h3>${A.icon('alert')}אבטחה ופרטיות</h3><span class="badge ok">נעול בקוד</span></div>
       <ul class="small" style="margin:0 0 10px;padding-inline-start:18px;line-height:1.8">
-        <li>האפליקציה נפתחת רק עם הקוד שלך — בכל פתיחה, אחרי יותר מדקה ברקע, ובכל מכשיר חדש.</li>
+        <li>האפליקציה מבקשת את הקוד כשפותחים אותה מחדש (אחרי סגירה או יציאה מהדף), ובכל מכשיר חדש${rl ? ` — וגם אחרי ${rl === 1 ? 'דקה' : rl === 60 ? 'שעה' : rl + ' דקות'} ברקע` : ''}.</li>
         <li>כל הנתונים במכשיר הזה שמורים מוצפנים.</li>
         <li>${!synced ? 'הסנכרון כבוי — הנתונים לא יוצאים מהמכשיר.' : sealed ? 'הגיבוי בענן מוצפן: השרת שומר רק נתונים מוצפנים, ואף אחד לא יכול לקרוא אותם בלי הקוד שלך.' : 'הגיבוי בענן יוצפן בסנכרון הקרוב.'}</li>
         <li>טופס ההזמנות והמשובים של הלקוחות עובדים כרגיל.</li>
       </ul>
+      <label class="field" style="max-width:420px;margin-bottom:10px"><span>מתי לבקש את הקוד שוב</span><select data-relock>${RL.map(([v, l]) => `<option value="${v}"${v === rl ? ' selected' : ''}>${l}</option>`).join('')}</select><small>ההגדרה נשמרת לכל מכשיר בנפרד.</small></label>
       <div class="row"><button class="btn sm" data-act="lockNow">נעילה עכשיו</button><button class="btn sm ghost" data-act="changePin">החלפת הקוד</button><button class="btn sm ghost" data-act="newRecovery">מפתח איפוס חדש</button></div>
       <p class="small muted" style="margin-bottom:0">שכחת את הקוד? במסך הנעילה לוחצים "שכחתי את הקוד" ומקלידים את מפתח האיפוס ששמרת. בלי הקוד ובלי מפתח האיפוס אין דרך לפתוח את הנתונים.</p></div>`;
   }

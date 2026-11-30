@@ -366,13 +366,17 @@
     } catch (e) { }
     X.wasPlain = false;
   };
-  // הסתרת המסך כשהאפליקציה ברקע, ונעילה כשחוזרים אחרי יותר מדקה
-  const RELOCK_MS = 60 * 1000;
+  // נעילה חוזרת: תמיד כשפותחים מחדש (סגירה / יציאה מהדף — המפתח נמחק מהזיכרון).
+  // נעילה גם אחרי זמן ברקע — רק אם נבחר בהגדרות (ברירת מחדל: לא). ההגדרה לכל מכשיר בנפרד
+  const RELOCK_KEY = 'ag-relock-min';
+  X.relockMin = () => { try { const v = parseInt(localStorage.getItem(RELOCK_KEY), 10); return v > 0 ? v : 0; } catch (e) { return 0; } };
+  X.setRelockMin = m => { try { if (+m > 0) localStorage.setItem(RELOCK_KEY, String(+m)); else localStorage.removeItem(RELOCK_KEY); } catch (e) { } };
   let hiddenAt = 0, relocking = false;
   function watchResume() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > RELOCK_MS) X.lockNow();
+      const m = X.relockMin();
+      if (m && hiddenAt && Date.now() - hiddenAt > m * 60000) X.lockNow();
       hiddenAt = 0;
     });
   }

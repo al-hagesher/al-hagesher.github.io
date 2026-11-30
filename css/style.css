@@ -745,5 +745,9 @@ dialog.lock::backdrop { background: #4a2a16; }
 .lock-input { width: 100%; max-width: 360px; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(244, 232, 216, .5); background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: 1.05rem; text-align: center; }
 .lock-input::placeholder { color: rgba(244, 232, 216, .55); }
 html.locked { overflow: hidden; }
+.lock-bio { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 22px; border-radius: 99px; border: 1px solid rgba(244, 232, 216, .55); background: rgba(244, 232, 216, .12); color: #f4e8d8; font: inherit; font-weight: 700; font-size: 1.02rem; cursor: pointer; margin-top: 4px; touch-action: manipulation; }
+.lock-bio:active { background: rgba(244, 232, 216, .26); }
+.lock-bio:focus-visible { outline: 3px solid #f4e8d8; outline-offset: 3px; }
+.lock.busy .lock-bio { opacity: .45; pointer-events: none; }
 @media (max-height: 640px) { .lock-logo { width: 84px; } .lock-pad { grid-template-columns: repeat(3, 62px); gap: 10px; } .lock-pad button { width: 62px; height: 62px; } }
 @media (prefers-reduced-motion: reduce) { .lock-dots.shake { animation: none; } }

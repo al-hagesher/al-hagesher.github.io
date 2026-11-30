@@ -92,6 +92,8 @@
         const act = b.dataset.act;
         if (act.startsWith('sync')) return syncAction(act, b);
         if (act === 'lockNow') return A.secure.lockNow();
+        if (act === 'bioOn') { const r = await A.secure.bioEnable(); A.toast(r.ok ? 'מעכשיו אפשר לפתוח בטביעת אצבע ✓' : r.msg); A.refresh(); return; }
+        if (act === 'bioOff') { if (!await A.confirm('לכבות את הפתיחה בטביעת אצבע במכשיר הזה? הקוד של 6 הספרות ימשיך לעבוד.', 'כיבוי', false)) return; await A.secure.bioDisable(); A.toast('כובה'); A.refresh(); return; }
         if (act === 'changePin') { if (await A.secure.changePinFlow()) A.toast('הקוד הוחלף'); return; }
         if (act === 'newRecovery') { if (await A.secure.newRecoveryFlow()) A.toast('נוצר מפתח איפוס חדש — הישן כבר לא עובד'); return; }
         if (act === 'install' && A.install.prompt) { A.install.prompt.prompt(); const r = await A.install.prompt.userChoice; A.install.prompt = null; if (r.outcome !== 'accepted') A.toast('אפשר להתקין בכל זמן מכאן'); A.refresh(); return; }
@@ -148,11 +150,13 @@
     const RL = [[0, 'רק כשסוגרים את האפליקציה או יוצאים מהדף'], [1, 'גם אחרי דקה ברקע'], [5, 'גם אחרי 5 דקות ברקע'], [15, 'גם אחרי רבע שעה ברקע'], [60, 'גם אחרי שעה ברקע']];
     return `<div class="card section"><div class="card-h"><h3>${A.icon('alert')}אבטחה ופרטיות</h3><span class="badge ok">נעול בקוד</span></div>
       <ul class="small" style="margin:0 0 10px;padding-inline-start:18px;line-height:1.8">
-        <li>האפליקציה מבקשת את הקוד כשפותחים אותה מחדש (אחרי סגירה או יציאה מהדף), ובכל מכשיר חדש${rl ? ` — וגם אחרי ${rl === 1 ? 'דקה' : rl === 60 ? 'שעה' : rl + ' דקות'} ברקע` : ''}.</li>
+        <li>האפליקציה מבקשת את הקוד (או טביעת אצבע) כשפותחים אותה מחדש אחרי סגירה או יציאה מהדף, ובכל מכשיר חדש${rl ? ` — וגם אחרי ${rl === 1 ? 'דקה' : rl === 60 ? 'שעה' : rl + ' דקות'} ברקע` : ''}.</li>
+        <li>רענון של הדף או עדכון גרסה — בלי לבקש קוד שוב.</li>
         <li>כל הנתונים במכשיר הזה שמורים מוצפנים.</li>
         <li>${!synced ? 'הסנכרון כבוי — הנתונים לא יוצאים מהמכשיר.' : sealed ? 'הגיבוי בענן מוצפן: השרת שומר רק נתונים מוצפנים, ואף אחד לא יכול לקרוא אותם בלי הקוד שלך.' : 'הגיבוי בענן יוצפן בסנכרון הקרוב.'}</li>
         <li>טופס ההזמנות והמשובים של הלקוחות עובדים כרגיל.</li>
       </ul>
+      ${root.PublicKeyCredential ? `<div class="row" style="align-items:center;margin-bottom:10px;gap:10px"><b>טביעת אצבע / Face ID:</b> ${A.secure.hasBio() ? `<span class="badge ok">פעיל במכשיר הזה</span><button class="btn sm ghost" data-act="bioOff">כיבוי</button>` : `<span class="badge">כבוי</span><button class="btn sm" data-act="bioOn">הפעלה</button>`}</div>` : ''}
       <label class="field" style="max-width:420px;margin-bottom:10px"><span>מתי לבקש את הקוד שוב</span><select data-relock>${RL.map(([v, l]) => `<option value="${v}"${v === rl ? ' selected' : ''}>${l}</option>`).join('')}</select><small>ההגדרה נשמרת לכל מכשיר בנפרד.</small></label>
       <div class="row"><button class="btn sm" data-act="lockNow">נעילה עכשיו</button><button class="btn sm ghost" data-act="changePin">החלפת הקוד</button><button class="btn sm ghost" data-act="newRecovery">מפתח איפוס חדש</button></div>
       <p class="small muted" style="margin-bottom:0">שכחת את הקוד? במסך הנעילה לוחצים "שכחתי את הקוד" ומקלידים את מפתח האיפוס ששמרת. בלי הקוד ובלי מפתח האיפוס אין דרך לפתוח את הנתונים.</p></div>`;

@@ -34,22 +34,25 @@
 
   // המצב בזיכרון אחרי פתיחה: מפתח הנתונים, והעטיפות שלו
   // pv / rv — מתי הוחלף הקוד / מפתח האיפוס (כדי שמכשיר אחר יידע שיש חדש יותר, ולא יחזיר את הישן)
+  // wcs — עטיפות הענן (קוד אישי + קוד סנכרון) שכבר חושבו, לפי טביעת קוד הסנכרון: כך אפשר לסנכרן גם אחרי פתיחה בטביעת אצבע (בלי הקוד)
+  // bio — פתיחה בטביעת אצבע / Face ID במכשיר הזה בלבד (לא עולה לענן)
   let K = null, pinMem = '';
-  const wcCache = {};
   X.active = () => !!K;
   X.hasAccount = () => !!K;
-  async function setKey(raw, acct, pin) {
-    K = { raw, key: await dataKey(raw), salt: acct.salt, wl: acct.wl, wr: acct.wr, pv: +acct.pv || 0, rv: +acct.rv || 0 };
-    pinMem = pin || pinMem;
-    Object.keys(wcCache).forEach(k => delete wcCache[k]);
+  const codeId = async code => Array.from(new Uint8Array(await sub.digest('SHA-256', te.encode('wc:' + code))).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
+  async function setKey(raw, acct, pin, keep = {}) {
+    K = { raw, key: await dataKey(raw), salt: acct.salt, wl: acct.wl, wr: acct.wr, pv: +acct.pv || 0, rv: +acct.rv || 0,
+      wcs: Object.assign({}, acct.wcs || {}), bio: 'bio' in keep ? keep.bio : (acct.bio || null) };
+    pinMem = pin || '';
   }
+  const keepBio = env => ({ bio: K && env && K.salt === env.salt ? K.bio : (env && env.bio) || null });
   // יצירת חשבון חדש: מפתח אקראי + מפתח איפוס
   X.create = async pin => {
     if (!X.validPin(pin)) throw new Error('קוד לא תקין');
     const raw = rand(32), salt = b64(rand(16)), recovery = X.newRecovery();
     const wl = await enc(await kek(S_PIN(pin), salt, ITER), raw);
     const wr = await enc(await kek(S_REC(recovery), salt, ITER_REC), raw);
-    await setKey(raw, { salt, wl, wr, pv: Date.now(), rv: Date.now() }, pin);
+    await setKey(raw, { salt, wl, wr, pv: Date.now(), rv: Date.now() }, pin, { bio: null });
     return recovery;
   };
   // פתיחה במכשיר הזה (קוד אישי)
@@ -57,11 +60,13 @@
     let raw; try { raw = await dec(await kek(S_PIN(pin), env.salt, ITER), env.wl); } catch (e) { throw Object.assign(new Error('קוד שגוי'), { wrong: true }); }
     await setKey(raw, env, pin);
   };
-  // פתיחה מהענן במכשיר חדש (קוד אישי + קוד הסנכרון)
+  // פתיחה מהענן במכשיר חדש / אחרי שהקוד הוחלף במכשיר אחר (קוד אישי + קוד הסנכרון)
   X.unlockCloud = async (env, pin, code) => {
     let raw; try { raw = await dec(await kek(S_CLOUD(pin, code), env.salt, ITER), env.wc); } catch (e) { throw Object.assign(new Error('קוד שגוי'), { wrong: true }); }
     const wl = await enc(await kek(S_PIN(pin), env.salt, ITER), raw);
-    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: env.pv, rv: env.rv }, pin);
+    const keep = keepBio(env);
+    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: env.pv, rv: env.rv }, pin, keep);
+    K.wcs[await codeId(code)] = env.wc;
   };
   // בדיקת מפתח איפוס בלבד (לפני שבוחרים קוד חדש — כדי לא לבחור קוד פעמיים לחינם)
   X.checkRecovery = async (env, recovery) => {
@@ -72,16 +77,18 @@
     if (!X.validPin(newPin)) throw new Error('קוד לא תקין');
     let raw; try { raw = await dec(await kek(S_REC(recovery), env.salt, ITER_REC), env.wr); } catch (e) { throw Object.assign(new Error('מפתח האיפוס לא נכון'), { wrong: true }); }
     const wl = await enc(await kek(S_PIN(newPin), env.salt, ITER), raw);
-    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: Date.now(), rv: env.rv }, newPin);
+    await setKey(raw, { salt: env.salt, wl, wr: env.wr, pv: Date.now(), rv: env.rv }, newPin, keepBio(env));
   };
   // בדיקת הקוד בלי לשנות כלום (לנעילה כשחוזרים לאפליקציה)
-  X.checkPin = async pin => { if (!K) return false; try { await dec(await kek(S_PIN(pin), K.salt, ITER), K.wl); return true; } catch (e) { return false; } };
-  // החלפת קוד (המפתח עצמו לא משתנה — כל הנתונים נשארים)
+  X.checkPin = async pin => {
+    if (!K) return false;
+    try { await dec(await kek(S_PIN(pin), K.salt, ITER), K.wl); if (!pinMem) pinMem = pin; return true; } catch (e) { return false; }
+  };
+  // החלפת קוד (המפתח עצמו לא משתנה — כל הנתונים נשארים, וגם טביעת האצבע ממשיכה לעבוד)
   X.changePin = async (oldPin, newPin) => {
     if (!K || !X.validPin(newPin)) throw new Error('קוד לא תקין');
     if (!await X.checkPin(oldPin)) throw Object.assign(new Error('הקוד הנוכחי שגוי'), { wrong: true });
-    K.wl = await enc(await kek(S_PIN(newPin), K.salt, ITER), K.raw); pinMem = newPin; K.pv = Date.now();
-    Object.keys(wcCache).forEach(k => delete wcCache[k]);
+    K.wl = await enc(await kek(S_PIN(newPin), K.salt, ITER), K.raw); pinMem = newPin; K.pv = Date.now(); K.wcs = {};
   };
   // מפתח איפוס חדש (הישן מפסיק לעבוד במכשירים שיתעדכנו מהענן)
   X.newRecoveryKey = async pin => {
@@ -92,12 +99,29 @@
   };
   const sealWith = async (obj, extra) => Object.assign({ ag: TAG }, extra, await enc(K.key, te.encode(typeof obj === 'string' ? obj : JSON.stringify(obj))));
   X.open = async env => JSON.parse(td.decode(await dec(K.key, env)));
-  X.sealLocal = json => sealWith(json, { salt: K.salt, wl: K.wl, wr: K.wr, pv: K.pv, rv: K.rv });
+  X.sealLocal = json => sealWith(json, { salt: K.salt, wl: K.wl, wr: K.wr, pv: K.pv, rv: K.rv, wcs: K.wcs, ...(K.bio ? { bio: K.bio } : {}) });
   X.sealKv = v => sealWith(v, {});
+  // עטיפת הענן לקוד סנכרון: מחושבת מהקוד האישי (פעם אחת), ונשמרת במכשיר — כדי שאפשר לסנכרן גם בלי להקליד קוד
+  X.cloudWrap = async code => {
+    const id = await codeId(code);
+    if (!K.wcs[id]) {
+      if (!pinMem) throw Object.assign(new Error('צריך להקליד את הקוד פעם אחת כדי לסנכרן'), { needPin: true });
+      K.wcs[id] = await enc(await kek(S_CLOUD(pinMem, code), K.salt, ITER), K.raw);
+      X.wcsChanged = true;
+    }
+    return K.wcs[id];
+  };
+  // עטיפת הענן הנוכחית (מאותו חשבון ואותה גרסת קוד) — אפשר להשתמש בה שוב בלי לחשב מהקוד
+  X.noteCloudWrap = async (env, code) => {
+    if (!K || !env || env.salt !== K.salt || !env.wc || (+env.pv || 0) !== K.pv) return false;
+    const id = await codeId(code);
+    if (K.wcs[id]) return false;
+    K.wcs[id] = env.wc; X.wcsChanged = true; return true;
+  };
   X.sealCloud = async (obj, code) => {
-    if (!wcCache[code]) wcCache[code] = await enc(await kek(S_CLOUD(pinMem, code), K.salt, ITER), K.raw);
+    const wc = await X.cloudWrap(code);
     const n = { orders: (obj.orders || []).length, recipes: (obj.recipes || []).length };
-    return sealWith(obj, { salt: K.salt, wc: wcCache[code], wr: K.wr, pv: K.pv, rv: K.rv, n });
+    return sealWith(obj, { salt: K.salt, wc, wr: K.wr, pv: K.pv, rv: K.rv, n });
   };
   // עטיפות מהענן: מפתח איפוס חדש יותר — נלקח; קוד שהוחלף במכשיר אחר — מחזיר pin:true (צריך להקליד את הקוד החדש).
   // מה שישן יותר מהמצב כאן — לא נוגעים (כך מכשיר שלא התעדכן לא מחזיר קוד/מפתח ישן)
@@ -111,6 +135,37 @@
   X.sameAccount = env => !!(K && env && env.salt === K.salt);
   // "גרסת" הקוד ומפתח האיפוס — כשהיא שונה ממה שבענן, הסנכרון מעלה עותק מעודכן גם בלי שינוי בנתונים
   X.wrapVer = env => env ? `${+env.pv || 0}:${+env.rv || 0}` : K ? `${K.pv}:${K.rv}` : '';
+
+  /* ---------- טביעת אצבע / Face ID (WebAuthn + PRF) ----------
+     המכשיר מחזיק מפתח סודי שנפתח רק בזיהוי ביומטרי; ממנו נגזר מפתח שעוטף את מפתח הנתונים (רק במכשיר הזה). */
+  const bioKey = async (prf, ps) => {
+    const base = await sub.importKey('raw', prf, 'HKDF', false, ['deriveKey']);
+    return sub.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: unb64(ps), info: te.encode('al-hagesher bio v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  };
+  X.hasBio = () => !!(K && K.bio);
+  X.bioOf = env => (env && env.bio && env.bio.cid && env.bio.wb) ? env.bio : null;
+  X.setBio = async (cid, ps, prf) => { K.bio = { cid, ps, wb: await enc(await bioKey(prf, ps), K.raw) }; };
+  X.clearBio = () => { if (K) K.bio = null; };
+  X.checkBio = async prf => { if (!K || !K.bio) return false; try { await dec(await bioKey(prf, K.bio.ps), K.bio.wb); return true; } catch (e) { return false; } };
+  X.unlockBio = async (env, prf) => {
+    const b = X.bioOf(env); if (!b) throw new Error('אין טביעת אצבע');
+    let raw; try { raw = await dec(await bioKey(prf, b.ps), b.wb); } catch (e) { throw Object.assign(new Error('הזיהוי לא הצליח'), { wrong: true }); }
+    await setKey(raw, env, '');
+  };
+
+  /* ---------- מעבר חלק בין טעינות (רענון / עדכון גרסה) ----------
+     כשהדף נטען מחדש באותה לשונית (רענון, עדכון) — לא מבקשים קוד שוב. המפתח עובר מוצפן ב־sessionStorage
+     (נמחק כשסוגרים את האפליקציה/הלשונית), במפתח שאי אפשר להוציא מהדפדפן, ותקף לשניות ספורות בלבד. */
+  X.handoffPack = async (hk, exp) => {
+    const box = await enc(hk, K.raw);
+    return { v: 1, exp, salt: K.salt, iv: box.iv, ct: box.ct };
+  };
+  X.handoffOpen = async (env, hk, pack, now) => {
+    if (!pack || pack.v !== 1 || !(pack.exp > now) || pack.salt !== env.salt) return false;
+    let raw; try { raw = await dec(hk, pack); } catch (e) { return false; }
+    await setKey(raw, env, '');
+    return true;
+  };
 
   if (typeof document === 'undefined') return; // סביבת בדיקות
 
@@ -148,18 +203,34 @@
   const weakPin = p => /^(\d)\1{5}$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
 
   // מסך הקלדת קוד: מחזיר Promise שנפתר כשהקוד התקבל (check מחזיר true / זורק שגיאה)
-  function pinPad({ title, sub = '', links = [], check }) {
+  // bio: פתיחה בטביעת אצבע / Face ID — כפתור מעל המקלדת (ובאנדרואיד/מחשב — נפתח לבד מיד)
+  const FP = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 11v3.5c0 2-.6 3.8-1.6 5.3"/><path d="M8.6 9.4A4 4 0 0 1 16 11.5v1.8c0 1.7-.3 3.3-.9 4.8"/><path d="M5.6 7.3A7.5 7.5 0 0 1 19.4 11v2c0 1.2-.1 2.3-.4 3.4"/><path d="M4.6 15.8c.3-1.1.4-2.2.4-3.3v-1.4c0-.9.2-1.8.5-2.6"/><path d="M7.8 21c.7-1.2 1.2-2.6 1.4-4"/><path d="M8.2 4.2A8.9 8.9 0 0 1 12 3.3c1.6 0 3.1.4 4.4 1.2"/></svg>';
+  function pinPad({ title, sub = '', links = [], check, bio }) {
     return new Promise(resolve => {
       const box = overlay();
       let pin = '', busy = false;
       box.innerHTML = `<div class="lock-in">
         <img class="lock-logo" src="assets/logo-cream.png" alt="על הגשר">
         <h2 id="lockT">${esc(title)}</h2>${sub ? `<p class="lock-sub">${sub}</p>` : ''}
+        ${bio ? `<button type="button" class="lock-bio" data-bio>${FP}<span>${esc(bio.label || 'פתיחה בטביעת אצבע')}</span></button>` : ''}
         <div class="lock-dots" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
         <div class="lock-err" role="alert" aria-live="assertive"></div>
         <div class="lock-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}<span></span><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="מחיקה">⌫</button></div>
         ${links.map((l, i) => `<button type="button" class="lock-link" data-l="${i}">${esc(l.label)}</button>`).join('')}
       </div>`;
+      // ניסיון טביעת אצבע: הצלחה — נפתח; ביטול — נשארים במקלדת בשקט
+      let bioBusy = false;
+      const tryBio = async manual => {
+        if (!bio || bioBusy || busy) return;
+        bioBusy = true;
+        try { await bio.run(); document.removeEventListener('keydown', onKey); resolve('bio'); }
+        catch (e) {
+          // ניסיון אוטומטי שלא הצליח — בשקט (הכפתור נשאר); אחרי לחיצה — מסבירים
+          if (manual && box.isConnected && e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') err.textContent = (e && e.msg) || 'טביעת האצבע לא זמינה כרגע — הקלידי את הקוד';
+          else if (!manual && e && (e.wrong || e.message === 'x')) err.textContent = e.msg || 'הזיהוי לא הצליח — הקלידי את הקוד'; // זוהה, אבל לא נכון — כן מראים
+        }
+        finally { bioBusy = false; }
+      };
       box.setAttribute('aria-labelledby', 'lockT');
       const dots = box.querySelectorAll('.lock-dots i'), err = box.querySelector('.lock-err');
       const draw = () => dots.forEach((d, i) => d.classList.toggle('on', i < pin.length));
@@ -192,9 +263,11 @@
       document.addEventListener('keydown', onKey);
       box.onclick = e => {
         const k = e.target.closest('[data-k]'); if (k) return press(k.dataset.k);
+        if (e.target.closest('[data-bio]')) return tryBio(true);
         const l = e.target.closest('[data-l]'); if (l) { document.removeEventListener('keydown', onKey); links[+l.dataset.l].run(resolve); }
       };
       showWait();
+      if (bio && bio.auto) setTimeout(() => tryBio(false), 150);
     });
   }
   // מסך עם טקסט חופשי (מפתח איפוס / קוד סנכרון)
@@ -279,9 +352,85 @@
   }
   const forgotLink = env => ({ label: 'שכחתי את הקוד', run: async done => { await recoverFlow(env); done('recovered'); } });
 
+  /* ---------- טביעת אצבע: חיבור לחיישן של המכשיר ---------- */
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  X.bioSupported = async () => {
+    try {
+      if (!root.PublicKeyCredential || !navigator.credentials || !root.isSecureContext) return false;
+      if (PublicKeyCredential.getClientCapabilities) { const c = await PublicKeyCredential.getClientCapabilities(); if (c && c['extension:prf'] === false) return false; }
+      return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    } catch (e) { return false; }
+  };
+  const noBio = () => Object.assign(new Error('nobio'), { msg: 'המכשיר או הדפדפן הזה לא תומכים בפתיחה בטביעת אצבע לאפליקציה הזאת' });
+  async function bioGet(b) {
+    const cred = await navigator.credentials.get({ publicKey: {
+      challenge: rand(32), allowCredentials: [{ type: 'public-key', id: unb64(b.cid) }], userVerification: 'required', timeout: 60000,
+      extensions: { prf: { eval: { first: unb64(b.ps) } } } } });
+    const r = cred && cred.getClientExtensionResults && cred.getClientExtensionResults().prf;
+    if (!r || !r.results || !r.results.first) throw noBio();
+    return new Uint8Array(r.results.first);
+  }
+  async function bioEnroll() {
+    const ps = b64(rand(32));
+    const cred = await navigator.credentials.create({ publicKey: {
+      rp: { name: 'על הגשר' }, user: { id: rand(16), name: 'על הגשר', displayName: 'על הגשר — ניהול' }, challenge: rand(32),
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }, timeout: 60000,
+      extensions: { prf: { eval: { first: unb64(ps) } } } } });
+    const ext = (cred.getClientExtensionResults && cred.getClientExtensionResults().prf) || {};
+    if (ext.enabled === false) throw noBio();
+    const cid = b64(cred.rawId);
+    let prf = ext.results && ext.results.first ? new Uint8Array(ext.results.first) : null;
+    if (!prf) prf = await bioGet({ cid, ps }); // חלק מהמכשירים נותנים את הסוד רק בזיהוי (מבקשים פעם שנייה)
+    await X.setBio(cid, ps, prf);
+  }
+  // הפעלה מההגדרות / מההצעה אחרי פתיחה בקוד
+  X.bioEnable = async () => {
+    if (!K) return { ok: false, msg: 'האפליקציה נעולה' };
+    if (!await X.bioSupported()) return { ok: false, msg: noBio().msg };
+    try { await bioEnroll(); await A.saveNow(); return { ok: true }; }
+    catch (e) { return { ok: false, msg: e && e.name === 'NotAllowedError' ? 'בוטל' : (e && e.msg) || 'לא הצלחתי להפעיל טביעת אצבע' }; }
+  };
+  X.bioDisable = async () => { X.clearBio(); await A.saveNow(); };
+  const bioLabel = () => isIOS ? 'פתיחה ב־Face ID / טביעת אצבע' : 'פתיחה בטביעת אצבע';
+  const bioOpt = b => b ? { label: bioLabel(), auto: !isIOS, run: async () => { const prf = await bioGet(b); await X.unlockBio(X._env, prf); } } : null;
+
   // פתיחה רגילה (יש נתונים מוצפנים במכשיר)
   async function unlockFlow(env) {
-    await pinPad({ title: 'הקלידי את הקוד', check: p => X.unlockLocal(env, p), links: [forgotLink(env)] });
+    X._env = env;
+    try { await pinPad({ title: 'הקלידי את הקוד', check: p => X.unlockLocal(env, p), links: [forgotLink(env)], bio: bioOpt(X.bioOf(env)) }); }
+    finally { X._env = null; }
+  }
+  // בקשת קוד חד־פעמית (למשל: סנכרון לקוד חדש אחרי פתיחה בטביעת אצבע)
+  X.askPin = async (title, sub) => {
+    if (el) throw new Error('מסך הקוד כבר פתוח');
+    let ok = false;
+    try { await pinPad({ title, sub, check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); ok = true; }, links: [{ label: 'ביטול', run: d => d(null) }] }); }
+    finally { closeOverlay(); }
+    return ok;
+  };
+
+  /* ---------- מעבר חלק בין טעינות באותה לשונית ---------- */
+  const HAND = 'ag-hand';
+  let handPack = null;
+  async function prepHandoff() {
+    handPack = null;
+    try {
+      if (!A.rawPut || !root.sessionStorage) return;
+      const hk = await sub.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); // לא ניתן לייצוא
+      await A.rawPut('hk', hk);
+      handPack = await X.handoffPack(hk, 0);
+    } catch (e) { handPack = null; }
+  }
+  root.addEventListener('pagehide', () => {
+    if (!K || !handPack) return;
+    try { sessionStorage.setItem(HAND, JSON.stringify(Object.assign({}, handPack, { exp: Date.now() + 20000 }))); } catch (e) { }
+  });
+  async function tryHandoff(env) {
+    let pack = null;
+    try { pack = JSON.parse(sessionStorage.getItem(HAND) || 'null'); sessionStorage.removeItem(HAND); } catch (e) { return false; }
+    if (!pack) return false;
+    try { const hk = await A.rawGet('hk'); return !!(hk && await X.handoffOpen(env, hk, pack, Date.now())); } catch (e) { return false; }
   }
   // מכשיר חדש / מכשיר שעוד לא עודכן — הנתונים בענן כבר מוצפנים
   async function cloudFlow(env, code, why, sub) {
@@ -327,7 +476,8 @@
     if (!sub) return; // דפדפן ישן מאוד — בלי הצפנה (לא אמור לקרות)
     X.required = true;
     const raw = await A.rawGet();
-    if (X.isEnv(raw)) { await unlockFlow(raw); X.wasPlain = false; }
+    if (X.isEnv(raw) && await tryHandoff(raw)) X.wasPlain = false; // רענון / עדכון באותה לשונית — בלי קוד
+    else if (X.isEnv(raw)) { await unlockFlow(raw); X.wasPlain = false; }
     else {
       X.wasPlain = true;
       const pair = (location.hash.match(/^#\/pair\/(.+)$/) || [])[1];
@@ -351,13 +501,34 @@
       try { await A.sync.join(joinCode); } catch (e) { console.warn('join failed', e); A.toast && A.toast('החיבור לסנכרון לא הצליח: ' + e.message); }
     }
     joinCode = '';
+    // עטיפת הענן נשמרת עכשיו (כשהקוד ידוע) — כדי שאחרי פתיחה בטביעת אצבע הסנכרון לא יבקש קוד
+    try { if (pinMem && A.sync && A.sync.enabled()) { await X.cloudWrap(A.sync.cfg().code); if (X.wcsChanged) { X.wcsChanged = false; await A.saveNow(); } } } catch (e) { }
+    await prepHandoff();
+    offerBio(); // (לא מחכים — ההצעה מופיעה מעל האפליקציה)
   };
+  // הצעה חד־פעמית (לכל מכשיר): פתיחה בטביעת אצבע במקום להקליד את הקוד בכל פעם
+  const BIO_ASKED = 'ag-bio-asked';
+  async function offerBio() {
+    try {
+      if (!K || K.bio || el || localStorage.getItem(BIO_ASKED)) return;
+      if (!await X.bioSupported()) return;
+      localStorage.setItem(BIO_ASKED, '1');
+      const c = await notice({ title: isIOS ? 'לפתוח ב־Face ID / טביעת אצבע?' : 'לפתוח בטביעת אצבע?',
+        sub: 'במקום להקליד את הקוד בכל פתיחה — מזהים אותך בחיישן של המכשיר. זה מאובטח כמו אפליקציית בנק: בלי הזיהוי שלך אי אפשר לפתוח.<br>הקוד של 6 הספרות ממשיך לעבוד תמיד. אפשר לשנות בכל זמן בהגדרות.',
+        buttons: [{ label: 'כן, להפעיל', value: 'yes' }, { label: 'לא עכשיו', value: 'no', link: true }] });
+      if (c !== 'yes') return;
+      overlay().innerHTML = '<div class="lock-in"><h2>רגע…</h2><p class="lock-sub">אשרי בחיישן של המכשיר</p></div>';
+      const r = await X.bioEnable();
+      if (r.ok) A.toast && A.toast('מעכשיו אפשר לפתוח בטביעת אצבע ✓');
+      else if (r.msg !== 'בוטל') await notice({ title: 'לא הצלחתי להפעיל', sub: esc(r.msg) + '<br>אפשר להמשיך עם הקוד של 6 הספרות.', buttons: [{ label: 'הבנתי', value: 1 }] });
+    } catch (e) { } finally { closeOverlay(); }
+  }
   X.migrate = async () => {
     if (!X.wasPlain || !K) return;
     await A.saveNow();
     const keys = await A.rawKeys();
     for (const k of keys) {
-      if (k === 'state') continue;
+      if (k === 'state' || k === 'hk') continue;
       const v = await A.rawGet(k);
       if (v != null && !X.isEnv(v)) await A.kvPut(k, v);
     }
@@ -385,7 +556,9 @@
     if (!K || relocking || el) return;
     relocking = true;
     try {
+      const b = K.bio;
       await pinPad({ title: 'הקלידי את הקוד', check: async p => { if (!await X.checkPin(p)) throw Object.assign(new Error('קוד שגוי'), { wrong: true }); },
+        bio: b ? { label: bioLabel(), auto: !isIOS, run: async () => { const prf = await bioGet(b); if (!await X.checkBio(prf)) throw Object.assign(new Error('x'), { msg: 'הזיהוי לא הצליח — הקלידי את הקוד' }); } } : null,
         links: [{ label: 'שכחתי את הקוד', run: async done => { const env = { salt: K.salt, wl: K.wl, wr: K.wr, rv: K.rv }; await recoverFlow(env); await A.saveNow(); done('recovered'); } }] });
     } finally { closeOverlay(); relocking = false; syncSoon(); }
   };
@@ -427,7 +600,7 @@
   X.adopt = async (env, code) => {
     try {
       await cloudFlow(env, code, 'הגיבוי בענן נעול בקוד שבחרת במכשיר אחר — הקלידי אותו');
-      await A.saveNow();
+      await A.saveNow(); await prepHandoff();
       return await X.open(env);
     } finally { closeOverlay(); }
   };

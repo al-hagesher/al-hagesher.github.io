@@ -713,5 +713,35 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     await X.recover(await X.sealLocal('{"d":3}'), rec, '913570'); // המפתח החדש עובד גם בטלפון
     void mac2; void phone2;
   });
+  await at('טביעת אצבע, סנכרון בלי קוד, ורענון בלי קוד', async () => {
+    const C = globalThis.crypto, code = 'B'.repeat(43), data = { orders: [], recipes: [] };
+    const prf = C.getRandomValues(new Uint8Array(32)), ps = Buffer.from(C.getRandomValues(new Uint8Array(32))).toString('base64');
+    await X.create('482913');
+    await X.sealCloud(data, code); // עטיפת הענן מחושבת עם הקוד ונשמרת במכשיר
+    await X.setBio('Y2lk', ps, prf); assert.ok(X.hasBio());
+    const local = await X.sealLocal('{"x":1}');
+    assert.ok(local.bio && local.wcs && !JSON.stringify(local).includes('482913'), 'הקוד עצמו לא נשמר');
+    // פתיחה בטביעת אצבע — בלי הקוד
+    assert.ok(await throwsWrong(X.unlockBio(local, C.getRandomValues(new Uint8Array(32)))), 'סוד אחר לא פותח');
+    await X.unlockBio(local, prf); assert.deepStrictEqual(await X.open(local), { x: 1 });
+    const c1 = await X.sealCloud(data, code); // מסנכרן בלי קוד — העטיפה השמורה
+    let need = false; try { await X.sealCloud(data, 'Z'.repeat(43)); } catch (e) { need = !!e.needPin; }
+    assert.ok(need, 'קוד סנכרון חדש — צריך את הקוד פעם אחת');
+    assert.ok(await X.checkPin('482913')); await X.sealCloud(data, 'Z'.repeat(43)); // אחרי הקלדה — עובד
+    await X.unlockCloud(c1, '482913', code); assert.ok(X.hasBio(), 'פתיחה מהענן לא מוחקת את טביעת האצבע');
+    // החלפת קוד — טביעת האצבע ממשיכה לעבוד
+    await X.changePin('482913', '246802'); const local2 = await X.sealLocal('{"x":2}');
+    await X.unlockBio(local2, prf); assert.ok(await X.checkBio(prf));
+    // רענון באותה לשונית: מפתח זמני שאי אפשר לייצא, ותוקף קצר
+    const hk = await C.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const pack = await X.handoffPack(hk, 1000);
+    assert.ok(!JSON.stringify(pack).includes('246802'));
+    assert.ok(!(await X.handoffOpen(local2, hk, pack, 2000)), 'פג תוקף — לא נפתח');
+    assert.ok(!(await X.handoffOpen(Object.assign({}, local2, { salt: 'AAAA' }), hk, pack, 500)), 'חשבון אחר — לא נפתח');
+    const hk2 = await C.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    assert.ok(!(await X.handoffOpen(local2, hk2, pack, 500)), 'מפתח זמני אחר — לא נפתח');
+    assert.ok(await X.handoffOpen(local2, hk, pack, 500)); assert.deepStrictEqual(await X.open(local2), { x: 2 });
+    X.clearBio(); assert.ok(!X.hasBio() && !(await X.sealLocal('{}')).bio);
+  });
   console.log(`\n${n} בדיקות עברו`);
 })().catch(e => { console.error(e); process.exit(1); });

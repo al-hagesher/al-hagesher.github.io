@@ -199,6 +199,7 @@
     try { const v = await idbGet(key); if (v !== undefined && v !== null) return v; } catch (e) { }
     try { return JSON.parse(root.localStorage.getItem(key === KEY ? DB : DB + ':' + key) || 'null'); } catch (e) { return null; }
   };
+  A.rawPut = (key, v) => idbPut(v, key); // כתיבה כמו שהיא (למשל מפתח שאי אפשר לייצא) — בלי הצפנה ובלי JSON
   A.rawKeys = async () => { try { const db = await idb(); return await new Promise((res, rej) => { const t = db.transaction(STORE).objectStore(STORE).getAllKeys(); t.onsuccess = () => res(t.result || []); t.onerror = () => rej(t.error); }); } catch (e) { return []; } };
   // הצפנה: כשהאפליקציה נעולה בקוד, כל מה שנשמר במכשיר מוצפן; מה שנקרא — מפוענח
   const SEC = () => !!(A.secure && A.secure.active());

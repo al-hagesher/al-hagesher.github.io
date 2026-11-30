@@ -117,12 +117,24 @@
       const w = A.secure.syncWraps(row.data);
       if (w.pin) await A.secure.repin(row.data, code); // הקוד הוחלף במכשיר אחר
       else if (w.changed) await A.saveNow(); // מפתח איפוס חדש ממכשיר אחר
+      else await A.secure.noteCloudWrap(row.data, code);
       row.data = await A.secure.open(row.data);
     }
     else row.data = await A.secure.adopt(row.data, code);
     return row;
   }
-  const seal = async data => SEC() ? A.secure.sealCloud(data, cfg.code) : data;
+  const seal = async data => {
+    if (!SEC()) return data;
+    try { return await A.secure.sealCloud(data, cfg.code); }
+    catch (e) {
+      // נפתח בטביעת אצבע ועוד לא חושבה עטיפה לקוד הסנכרון הזה — מבקשים את הקוד פעם אחת
+      if (!e || !e.needPin) throw e;
+      // קודם: העטיפה שכבר נמצאת בענן לקוד הזה (אותו קוד אישי) — בלי לבקש כלום
+      try { const row = (await rpc('sync_get', { p_code: cfg.code }))[0]; if (row && A.secure.isEnv(row.data) && await A.secure.noteCloudWrap(row.data, cfg.code)) return await A.secure.sealCloud(data, cfg.code); } catch (e2) { }
+      if (!await A.secure.askPin('הקלידי את הקוד פעם אחת', 'כדי לגבות לענן במכשיר הזה. מהפעם הבאה — לא יהיה צריך.')) throw new Error('הסנכרון ממתין לקוד');
+      return A.secure.sealCloud(data, cfg.code);
+    }
+  };
   // צריך להעלות עותק מוצפן: הענן עוד גלוי, או שהקוד / מפתח האיפוס הוחלפו כאן ועוד לא עלו
   const needSealNow = () => SEC() && (!cfg.sealed || cfg.wv !== A.secure.wrapVer());
   // מבט מהיר בענן לפני פתיחת האפליקציה (מסך הנעילה)
@@ -207,6 +219,7 @@
       }
       await A.kvPut(BASE_KEY, base);
       cfg.last = new Date().toISOString(); saveCfg();
+      if (A.secure && A.secure.wcsChanged) { A.secure.wcsChanged = false; applying = true; try { await A.saveNow(); } finally { applying = false; } } // נשמרת עטיפת הענן במכשיר
       // הענן מוצפן עכשיו — מוחקים את העותקים הישנים והגלויים מההיסטוריה בענן
       if (sealedNow || (cfg.sealed && !cfg.purged)) { try { await rpc('sync_purge_plain', { p_code: cfg.code }); cfg.purged = true; saveCfg(); } catch (e) { console.warn('purge failed', e); } }
       setStatus('ok');

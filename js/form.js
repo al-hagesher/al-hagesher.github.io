@@ -358,7 +358,7 @@
       <label class="switch-row"><span class="switch"><input type="checkbox" data-p="stock.on" ${st.on ? 'checked' : ''}><i></i></span><b>${st.on ? 'פעיל — ההזמנות פתוחות עד שהמלאי נגמר' : 'כבוי'}</b></label>
       ${st.on ? `<div class="form-grid c4" style="margin-top:12px">
         <label class="field"><span>כמה יחידות במלאי</span><input type="number" min="1" max="5000" data-p="stock.total" data-num="1" value="${+st.total || 0}"><small>כל הסופגניות בכל ההזמנות (מארז של 6 = 6)</small></label>
-        <label class="field"><span>מה הלקוחות רואות</span><select data-p="stock.show">${A.opts([['both', 'יחידות ואחוזים'], ['units', 'רק כמה נשארו'], ['percent', 'רק אחוזים']], st.show || 'both')}</select></label>
+        <label class="field"><span>מה הלקוחות רואות</span><select data-p="stock.show">${A.opts([['units', 'כמה נשארו (למשל: נשארו 13 סופגניות)'], ['percent', 'אחוזים (למשל: נשארו 22% מהמלאי)']], st.show === 'percent' ? 'percent' : 'units')}</select></label>
       </div>
       <div class="stock-meter" style="margin:10px 0 4px"><div style="display:flex;justify-content:space-between;font-weight:700"><span>נמכרו ${k.sold} מתוך ${k.total}</span><span>נשארו ${k.left} (${pct}%)</span></div>
         <div style="height:10px;border-radius:99px;background:var(--sand-2);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${100 - pct}%;background:var(--caramel)"></i></div></div>

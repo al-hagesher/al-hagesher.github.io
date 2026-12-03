@@ -115,7 +115,7 @@
     const box = $('#stock'); if (!box || !stockOn()) return;
     const left = stockLeft(), total = stockTotal(), pct = Math.round(left / total * 100), show = cfg.stock.show || 'both';
     if (!left) { box.innerHTML = `<div class="stockbar out"><b>המלאי אזל 🤎</b><span>תודה לכל מי שהזמינה! ההזמנות נסגרו.</span></div>`; return; }
-    const txt = show === 'percent' ? `נשארו ${pct}% מהמלאי` : show === 'units' ? `נשארו ${left} ${stockWord()}` : `נשארו ${left} מתוך ${total} ${stockWord()} · ${pct}%`;
+    const txt = show === 'percent' ? `נשארו ${pct}% מהמלאי` : `נשארו ${left} ${stockWord()}`;
     box.innerHTML = `<div class="stockbar ${pct <= 20 ? 'low' : ''}" role="status"><div class="st-top"><b>${pct <= 20 ? '🔥 ' : ''}${esc(txt)}</b><span>${pct <= 20 ? 'ממהרות — כמעט נגמר!' : 'הזמנות עד גמר המלאי'}</span></div><div class="st-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
   }
   // עדכון "כמה נשאר" מהשרת (כל דקה, ואחרי שליחה שנדחתה בגלל מלאי)

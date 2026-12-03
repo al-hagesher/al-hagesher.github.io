@@ -6,6 +6,22 @@
   const nf = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 2 });
   const money = n => '₪' + nf.format(Math.round(n * 100) / 100);
   const pad = n => String(n).padStart(2, '0');
+  // אייקונים מצוירים (במקום אימוג'ים) — קו דק, בצבע הטקסט
+  const IC = {
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8M7.5 8a2.5 2.5 0 1 1 4.5-1.5V8M16.5 8A2.5 2.5 0 1 0 12 6.5V8"/>',
+    cal: '<rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+    card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    flame: '<path d="M12 22c4 0 7-2.8 7-7 0-3.6-2.4-6.2-4.2-8.3-.4 2-1.4 3.2-2.6 3.8.3-3.4-1.2-6.3-4.2-8.5.2 3.6-2 5.8-3.4 8C3.5 12.2 5 22 12 22z"/><path d="M12 22c-1.7 0-3-1.3-3-3.2 0-1.8 1.4-3 3-4.8 1.6 1.8 3 3 3 4.8 0 1.9-1.3 3.2-3 3.2z"/>',
+    bag: '<path d="M6 7h12l1.2 13a1 1 0 0 1-1 1.1H5.8a1 1 0 0 1-1-1.1z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
+  };
+  const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
   // טפסים שפורסמו לפני המעבר לכתובת החדשה מפנים לתמונות בכתובת הישנה
   const fixBase = s => String(s || '').replace(/^https:\/\/hadasa055999-debug\.github\.io\/al-hagesher\//, 'https://al-hagesher.github.io/');
   // רק תמונות וקישורי https בטוחים
@@ -101,11 +117,11 @@
   function drawGift() {
     const box = $('#gift'); if (!box) return;
     const code = (st.coupon || '').trim().toUpperCase(), c = code && (cfg.coupons || []).find(x => String(x.code || '').toUpperCase() === code), r = code && coupon();
-    if (!c || !r || r.fatal) { box.innerHTML = giftErr ? `<div class="gift bad"><span class="e">🏷️</span><div><b>${esc(giftErr)}</b><span>אפשר להזמין כרגיל, או להזין קוד אחר בסיכום ההזמנה.</span></div></div>` : ''; return; }
+    if (!c || !r || r.fatal) { box.innerHTML = giftErr ? `<div class="gift bad"><span class="e">${ic('tag')}</span><div><b>${esc(giftErr)}</b><span>אפשר להזמין כרגיל, או להזין קוד אחר בסיכום ההזמנה.</span></div></div>` : ''; return; }
     const val = Math.max(+c.value || 0, 0), terms = [
       +c.minOrder ? `בהזמנה מעל ${money(+c.minOrder)}` : '', c.firstOrderOnly ? 'להזמנה ראשונה בלבד' : c.oncePerCustomer ? 'לשימוש חד־פעמי' : '', c.to ? `בתוקף עד ${fmtD(c.to)}` : ''
     ].filter(Boolean).join(' · ');
-    box.innerHTML = `<div class="gift"><span class="e">🎁</span><div><b>${c.type === 'percent' ? Math.min(val, 100) + '%' : money(val)} הנחה מחכה לך</b><span>קוד <span class="cptag">${esc(c.code)}</span> יופעל אוטומטית בסיכום ההזמנה${terms ? ' · ' + terms : ''}</span></div></div>`;
+    box.innerHTML = `<div class="gift"><span class="e">${ic('gift')}</span><div><b>${c.type === 'percent' ? Math.min(val, 100) + '%' : money(val)} הנחה מחכה לך</b><span>קוד <span class="cptag">${esc(c.code)}</span> יופעל אוטומטית בסיכום ההזמנה${terms ? ' · ' + terms : ''}</span></div></div>`;
   }
   // ---------- מלאי: מכירה עד גמר המלאי (השרת סופר ומחזיר stockLeft; גם בודק שוב בשליחה) ----------
   const stockOn = () => !!(cfg.stock && cfg.stock.on && +cfg.stock.total > 0);
@@ -120,17 +136,44 @@
   const stockWord = () => String((cfg.stock && cfg.stock.word) || cfg.minItemsWord || '').trim() || 'יחידות';
   // הטקסטים נכתבים בהגדרות הטופס באפליקציה: {n} = כמה נשארו, {p} = אחוז
   const stockFill = (s, left, pct) => String(s || '').replace(/\{n\}|\{N\}|\(N\)|\(n\)/g, left).replace(/\{p\}/g, pct);
-  const outMsg = () => String((cfg.stock && cfg.stock.outMsg) || 'המלאי אזל 🤎 תודה רבה! ההזמנות נסגרו.');
+  const outMsg = () => String((cfg.stock && cfg.stock.outMsg) || 'המלאי אזל — תודה רבה! ההזמנות נסגרו.');
+  /* ספירה לאחור — "מלאי מוגבל": נקודה חיה, ספרות גדולות כמו שעון ספירה, פס מקטעים שמתרוקן ומשנה צבע
+     (רגוע ← כתום ← אדום), ו"כבר הוזמנו" — כדי שירגישו שזה נגמר ושאחרות כבר הזמינו */
+  let shownLeft = null, numAnim = 0;
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const digits = n => String(n).split('').map(d => `<span class="dg">${d}</span>`).join('');
   function drawStock() {
     const box = $('#stock'); if (!box || !stockOn()) return;
-    const s = cfg.stock, left = stockLeft(), total = stockTotal(), pct = Math.round(left / total * 100);
-    const dayTag = stockDay() ? `<span class="st-day">📅 ${esc(stockDay())}</span>` : '';
-    if (!left) { box.innerHTML = `<div class="stockbar out">${dayTag}<b>${esc(outMsg())}</b></div>`; return; }
-    // המספר מודגש בתוך המשפט שנכתב בהגדרות
+    const s = cfg.stock, left = stockLeft(), total = stockTotal(), pct = Math.round(left / total * 100), sold = Math.max(0, total - left);
+    const dayTag = stockDay() ? `<span class="scar-day">${ic('cal')}${esc(stockDay())}</span>` : '';
+    if (!left) {
+      box.innerHTML = `<div class="scar out" role="status"><div class="scar-top">${dayTag}</div><div class="scar-stamp">אזל המלאי</div><p class="scar-outmsg">${esc(outMsg())}</p></div>`;
+      shownLeft = 0; return;
+    }
+    const lvl = pct <= 20 ? 'low' : pct <= 50 ? 'mid' : 'ok';
+    // המשפט מההגדרות: מה לפני המספר ומה אחריו
     const tpl = String(s.text || (s.show === 'percent' ? 'נשארו {p}% מהמלאי' : `נשארו {n} ${stockWord()}`)).replace(/\{N\}|\(N\)|\(n\)/g, '{n}');
-    const txt = tpl.split('{n}').map(x => esc(stockFill(x, left, pct))).join(`<span class="st-n">${left}</span>`);
-    const side = stockFill(pct <= 20 ? (s.lowText || 'כמעט נגמר!') : (s.sub || 'הזמנות עד גמר המלאי'), left, pct);
-    box.innerHTML = `<div class="stockbar ${pct <= 20 ? 'low' : ''}" role="status">${dayTag}<div class="st-txt">${pct <= 20 ? '🔥 ' : ''}${txt}</div><div class="st-track" aria-hidden="true"><i style="width:${pct}%"></i></div>${side ? `<div class="st-sub">${esc(side)}</div>` : ''}</div>`;
+    const parts = tpl.split('{n}'), before = stockFill(parts[0], left, pct).trim(), after = stockFill(parts.slice(1).join(String(left)), left, pct).trim();
+    const side = stockFill(lvl === 'low' ? (s.lowText || 'כמעט נגמר!') : (s.sub || 'הזמנות עד גמר המלאי'), left, pct);
+    const SEG = 20, on = Math.max(1, Math.ceil(left / total * SEG));
+    box.innerHTML = `<div class="scar lvl-${lvl}" role="status" aria-label="${esc(before + ' ' + left + ' ' + after)}">
+      <div class="scar-top"><span class="scar-live"><i></i>מלאי בזמן אמת</span>${dayTag}</div>
+      <div class="scar-main">${before ? `<div class="scar-before">${esc(before)}</div>` : ''}<div class="scar-num" id="scarNum">${digits(shownLeft != null && !reduceMotion() ? shownLeft : left)}</div>${after ? `<div class="scar-after">${esc(after)}</div>` : ''}</div>
+      <div class="scar-seg" aria-hidden="true">${Array.from({ length: SEG }, (_, i) => `<i class="${i < on ? 'on' : ''}${i === on - 1 ? ' edge' : ''}"></i>`).join('')}</div>
+      <div class="scar-foot">${sold >= 5 ? `<span class="scar-sold">${ic('trend')}${sold} כבר הוזמנו</span>` : '<span></span>'}${side ? `<span class="scar-side">${lvl === 'low' ? ic('flame') : ''}${esc(side)}</span>` : ''}</div>
+    </div>`;
+    // המספר "יורד" עד הערך הנוכחי (בטעינה: מהמלאי המלא; אחר כך: מהערך הקודם)
+    const from = shownLeft == null ? Math.min(total, left + Math.max(6, Math.round(sold * .35))) : shownLeft;
+    shownLeft = left;
+    if (from === left || reduceMotion()) return;
+    const el = $('#scarNum'), t0 = performance.now(), dur = 900, id = ++numAnim;
+    const step = now => {
+      if (id !== numAnim || !el.isConnected) return;
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.innerHTML = digits(Math.round(from + (left - from) * e));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   // עדכון "כמה נשאר" מהשרת (כל דקה, ואחרי שליחה שנדחתה בגלל מלאי)
   async function refreshStock() {
@@ -187,7 +230,7 @@
     document.title = (cfg.title || 'הזמנה') + ' · ' + (cfg.bizName || 'על הגשר');
     const head = `${preview ? '<div class="preview-banner">תצוגה מקדימה — הזמנות לא נשלחות מכאן</div>' : ''}<div class="hero"><h1>${esc(cfg.title)}</h1>`;
     if (!cfg.open && !preview) return emptyPage(`${head}</div><div class="empty">${esc(cfg.closedMsg || 'ההזמנות סגורות כרגע')}</div>`);
-    if (!cfg.products.length) return emptyPage(`${head}</div><div class="empty">התפריט מתעדכן — בקרוב 🤎</div>`);
+    if (!cfg.products.length) return emptyPage(`${head}</div><div class="empty">התפריט מתעדכן — בקרוב</div>`);
     if (stockOn() && !stockDate() && !stockLeft() && !preview) return emptyPage(`${head}</div><div class="empty"><b>${esc(outMsg())}</b></div>`);
     // הזמנה שמולאה ושולמה (או לא) אבל לא נשלחה סופית — חוזרים אליה עם כפתור השליחה
     const pend = !preview && store.get(PENDING());
@@ -213,7 +256,7 @@
     const price = `<div class="price">${money(p.price)}${pk ? ` <span>· מארז של ${pk}</span>` : p.unit ? ` <span>· ${esc(p.unit)}</span>` : ''}</div>`;
     const packSt = !pk ? '' : !q ? `<div class="packst">בוחרים ${pk} למארז — כמה שרוצים מכל טעם</div>`
       : q % pk ? `<div class="packst warn">נבחרו ${q % pk} מתוך ${pk}${q >= pk ? ` במארז ה־${Math.floor(q / pk) + 1}` : ''} — ${pk - q % pk === 1 ? 'חסרה עוד אחת' : `חסרות עוד ${pk - q % pk}`}</div>`
-      : `<div class="packst ok">✓ ${q / pk === 1 ? 'מארז מלא' : `${q / pk} מארזים מלאים`} · ${money(q / pk * p.price)}</div>`;
+      : `<div class="packst ok">${ic('check')} ${q / pk === 1 ? 'מארז מלא' : `${q / pk} מארזים מלאים`} · ${money(q / pk * p.price)}</div>`;
     const noteHtml = !q ? '' : (p.note || noteOpen[p.id] || notes[p.id])
       ? `<label class="pnote"><span>${esc(p.note || 'הערה למוצר')}</span><input data-note maxlength="300" value="${esc(notes[p.id] || '')}" placeholder="${p.note ? '' : 'למשל: בלי אבקת סוכר'}"></label>`
       : '<button type="button" class="link sm" data-addnote>＋ הערה למוצר</button>';
@@ -243,7 +286,7 @@
     if (!dates.length) { box.innerHTML = `<div class="err">אין כרגע תאריכים פנויים להזמנה.${dl ? `<br><small>${esc(dl)}.</small>` : ''}</div>`; return; }
     // כמה זמן נשאר להזמין ליום הראשון ברשימה, כשזה היום האחרון שאפשר
     const first = dates[0], c = cutMin(), soon = c !== null && first.i === (+cfg.leadDays || 0) ? c - nowMinIL() : null;
-    box.innerHTML = `${dl ? `<p class="note deadline">⏰ ${esc(dl)}${soon !== null && soon > 0 ? ` · להזמנה ליום ${DAYS[first.d.getDay()]} נשארו ${soon >= 60 ? Math.floor(soon / 60) + ' שעות' + (soon % 60 ? ' ו־' + (soon % 60) + ' דק׳' : '') : soon + ' דקות'}` : ''}</p>` : ''}<div class="dates" id="dates">${dates.map(d => `<button type="button" class="dchip ${st.date === d.s ? 'on' : ''}" aria-pressed="${st.date === d.s}" data-date="${d.s}" ${d.full ? 'disabled' : ''} aria-label="יום ${DAYS[d.d.getDay()]} ${fmtD(d.s)}${d.full ? ' — מלא' : ''}"><small>${d.i === 0 ? 'היום' : d.i === 1 ? 'מחר' : 'יום ' + DAYS[d.d.getDay()]}</small><b>${d.d.getDate()}</b><small${!d.full && stockOn() && stockDate() === d.s ? ' class="left"' : ''}>${d.out ? 'אזל' : d.full ? 'מלא' : stockOn() && stockDate() === d.s ? `נשארו ${stockLeft()}` : MONTHS[d.d.getMonth()]}</small></button>`).join('')}</div>
+    box.innerHTML = `${dl ? `<p class="note deadline">${ic('clock')} ${esc(dl)}${soon !== null && soon > 0 ? ` · להזמנה ליום ${DAYS[first.d.getDay()]} נשארו ${soon >= 60 ? Math.floor(soon / 60) + ' שעות' + (soon % 60 ? ' ו־' + (soon % 60) + ' דק׳' : '') : soon + ' דקות'}` : ''}</p>` : ''}<div class="dates" id="dates">${dates.map(d => `<button type="button" class="dchip ${st.date === d.s ? 'on' : ''}" aria-pressed="${st.date === d.s}" data-date="${d.s}" ${d.full ? 'disabled' : ''} aria-label="יום ${DAYS[d.d.getDay()]} ${fmtD(d.s)}${d.full ? ' — מלא' : ''}"><small>${d.i === 0 ? 'היום' : d.i === 1 ? 'מחר' : 'יום ' + DAYS[d.d.getDay()]}</small><b>${d.d.getDate()}</b><small${!d.full && stockOn() && stockDate() === d.s ? ' class="left"' : ''}>${d.out ? 'אזל' : d.full ? 'מלא' : stockOn() && stockDate() === d.s ? `נשארו ${stockLeft()}` : MONTHS[d.d.getMonth()]}</small></button>`).join('')}</div>
       ${st.date && sl.length ? `<div class="lbl">שעה ${st.method === 'delivery' ? 'משוערת למשלוח' : 'לאיסוף'}</div><div class="times" id="times">${sl.map(t => `<button type="button" class="chip ${st.time === t ? 'on' : ''}" aria-pressed="${st.time === t}" data-time="${t}">${t}</button>`).join('')}</div>`
         : st.date && cfg.slotMinutes ? '<p class="note">לא נשארו שעות פנויות ביום הזה — אפשר לבחור יום אחר.</p>' : !st.date ? '<p class="note">בוחרים יום כדי לראות את השעות.</p>' : ''}`;
     const on = box.querySelector('.dchip.on'), row = $('#dates');
@@ -253,7 +296,7 @@
     const box = $('#how'), dl = cfg.delivery; if (!box) return;
     box.innerHTML = `${dl.on ? `<div class="seg"><button type="button" data-m="pickup" aria-pressed="${st.method === 'pickup'}" class="${st.method === 'pickup' ? 'on' : ''}">איסוף עצמי</button><button type="button" data-m="delivery" aria-pressed="${st.method === 'delivery'}" class="${st.method === 'delivery' ? 'on' : ''}">משלוח${+dl.fee ? ' (' + money(+dl.fee) + ')' : ''}</button></div>` : ''}
       ${st.method === 'delivery' && dl.on ? `<label class="fld"><span>כתובת למשלוח *</span><input id="f_a" data-f="address" autocomplete="street-address" maxlength="200" value="${esc(st.address)}"><small class="ferr" id="e_f_a"></small></label>${dl.note ? `<p class="note">${esc(dl.note)}</p>` : ''}${+dl.freeAbove ? `<p class="note">משלוח חינם בהזמנה מעל ${money(+dl.freeAbove)}</p>` : ''}`
-        : `<p class="note" style="margin-top:0">📍 ${cfg.hasPickupAddress || (preview && cfg.pickupAddress) ? 'כתובת האיסוף תופיע מיד אחרי שליחת ההזמנה.' : 'כתובת האיסוף תישלח באישור ההזמנה.'}</p>`}`;
+        : `<p class="note" style="margin-top:0">${ic('pin')} ${cfg.hasPickupAddress || (preview && cfg.pickupAddress) ? 'כתובת האיסוף תופיע מיד אחרי שליחת ההזמנה.' : 'כתובת האיסוף תישלח באישור ההזמנה.'}</p>`}`;
   }
 
   // ---------- שלד הדף (נבנה פעם אחת; אחר כך מתעדכנים רק החלקים שהשתנו) ----------
@@ -272,7 +315,7 @@
     const fld = (id, k, label, extra) => `<label class="fld"><span>${label}</span><input id="${id}" data-f="${k}" value="${esc(st[k])}" ${extra || ''}><small class="ferr" id="e_${id}"></small></label>`;
     app.innerHTML = `
       ${preview ? '<div class="preview-banner">תצוגה מקדימה — הזמנות לא נשלחות מכאן</div>' : ''}
-      <div class="hero"><h1>${esc(cfg.title)}</h1>${cfg.intro ? `<p class="intro">${esc(cfg.intro)}</p>` : ''}${String(cfg.daysNote || '').trim() ? `<div class="daysnote"><span aria-hidden="true">📅</span><span>${esc(String(cfg.daysNote).trim().slice(0, 300))}</span></div>` : ''}<div class="pills">${pills.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div><div id="stock"></div><div id="gift" aria-live="polite"></div></div>
+      <div class="hero"><h1>${esc(cfg.title)}</h1>${cfg.intro ? `<p class="intro">${esc(cfg.intro)}</p>` : ''}${String(cfg.daysNote || '').trim() ? `<div class="daysnote">${ic('cal')}<span>${esc(String(cfg.daysNote).trim().slice(0, 300))}</span></div>` : ''}<div class="pills">${pills.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div><div id="stock"></div><div id="gift" aria-live="polite"></div></div>
       <section id="s-menu"><h2><span class="n">1</span>מה להזמין?</h2>
         ${cats.length > 1 ? `<nav class="cats" id="cats" aria-label="קטגוריות">${cats.map((c, i) => `<button type="button" data-cat="${i}" class="${i ? '' : 'on'}">${esc(c || 'עוד')}</button>`).join('')}</nav>` : ''}
         ${cats.map((c, i) => `<div class="catsec" id="cat-${i}" data-ci="${i}">${cats.length > 1 ? `<h3 class="cat">${esc(c || 'עוד')}</h3>` : ''}<div class="card">${cfg.products.filter(p => (p.cat || '') === c).map(prodHtml).join('')}</div></div>`).join('')}
@@ -288,7 +331,7 @@
       <section id="s-sum"><h2><span class="n">5</span>סיכום ההזמנה</h2>
         <div class="card sumcard" id="sum"></div>
         <div class="paybox-note" id="payNote" hidden></div>
-        ${cfg.cancellationPolicy ? `<details class="policy-box"><summary>📋 מדיניות ביטולים — חשוב לקרוא</summary><div class="policy-text">${esc(cfg.cancellationPolicy)}</div></details><label class="check" id="c_policy"><input type="checkbox" id="f_policy"><span>אישור: קראתי את מדיניות הביטולים</span></label>` : ''}
+        ${cfg.cancellationPolicy ? `<details class="policy-box"><summary>${ic('doc')} מדיניות ביטולים — חשוב לקרוא</summary><div class="policy-text">${esc(cfg.cancellationPolicy)}</div></details><label class="check" id="c_policy"><input type="checkbox" id="f_policy"><span>אישור: קראתי את מדיניות הביטולים</span></label>` : ''}
         ${cfg.terms ? `<label class="check" id="c_terms"><input type="checkbox" id="f_terms"><span>${esc(cfg.terms)}</span></label>` : ''}
         <div id="err"></div>
       </section>
@@ -296,13 +339,13 @@
     document.body.insertAdjacentHTML('beforeend', `
       <div class="bar"><div class="in"><button type="button" class="total" id="tot" aria-label="פתיחת הסל"></button><button type="button" class="btn" id="cta"></button></div></div>
       <div class="toast" id="toast" role="status"></div>
-      <dialog class="sheet" id="cartDlg" aria-label="הסל שלי"><div class="sh-head"><h3>הסל שלי</h3><button type="button" class="x" data-shclose aria-label="סגירה">✕</button></div><div class="sh-body" id="cartBody"></div><div id="cartMsg"></div><div class="sh-foot"><button type="button" class="btn ghost" data-shclose>עוד מוצרים</button><button type="button" class="btn" data-cartgo>המשך</button></div></dialog>
+      <dialog class="sheet" id="cartDlg" aria-label="הסל שלי"><div class="sh-head"><h3>הסל שלי</h3><button type="button" class="x" data-shclose aria-label="סגירה">${ic('x')}</button></div><div class="sh-body" id="cartBody"></div><div id="cartMsg"></div><div class="sh-foot"><button type="button" class="btn ghost" data-shclose>עוד מוצרים</button><button type="button" class="btn" data-cartgo>המשך</button></div></dialog>
       <dialog class="zoom" id="imgDlg"><img alt=""><p></p></dialog>`);
     // יום המלאי (למשל שישי הזה) נבחר מראש — אפשר להחליף ליום אחר
     if (stockOn() && stockDate() && !st.date && availableDates().some(d => d.s === stockDate() && !d.full)) st.date = stockDate();
     drawWhen(); drawHow(); drawSum(); drawBar(); drawGift(); drawStock(); spy();
     if (stockOn() && !preview) setInterval(() => { if (document.visibilityState === 'visible' && !sending) refreshStock(); }, 60000);
-    if (count()) toast('מה שנבחר קודם נשמר 🤎');
+    if (count()) toast('מה שנבחר קודם נשמר');
   }
   // הדגשת הקטגוריה שנמצאת עכשיו על המסך
   function spy() {
@@ -322,8 +365,8 @@
   function totalsHtml() {
     const f = fee(), c = coupon(), t = total(), due = dueFor(t);
     return `${st.method === 'delivery' && cfg.delivery.on ? `<div class="sl"><span>משלוח</span><span>${f ? money(f) : 'חינם'}</span></div>` : ''}
-      ${c && c.ok ? `<div class="sl cpn ok"><span>קוד הנחה <span class="cptag">${esc(c.code)}</span><button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">✕</button>${c.first ? '<small>להזמנה ראשונה בלבד</small>' : c.once ? '<small>לשימוש חד־פעמי</small>' : ''}</span><span>−${money(c.discount)}</span></div>`
-        : c ? `<div class="sl cpn soft"><span><span class="cptag">${esc(c.code)}</span> ${esc(c.reason)}<button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">✕</button></span><span></span></div>` : ''}
+      ${c && c.ok ? `<div class="sl cpn ok"><span>קוד הנחה <span class="cptag">${esc(c.code)}</span><button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">${ic('x')}</button>${c.first ? '<small>להזמנה ראשונה בלבד</small>' : c.once ? '<small>לשימוש חד־פעמי</small>' : ''}</span><span>−${money(c.discount)}</span></div>`
+        : c ? `<div class="sl cpn soft"><span><span class="cptag">${esc(c.code)}</span> ${esc(c.reason)}<button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">${ic('x')}</button></span><span></span></div>` : ''}
       <div class="sl tot"><span>סה״כ</span><span>${money(t)}</span></div>
       ${due && pay().mode === 'deposit' ? `<div class="sl due"><span>מקדמה לאישור ההזמנה (${pay().pct || 50}%)</span><span>${money(due)}</span></div>` : ''}`;
   }
@@ -335,16 +378,16 @@
       : `<button type="button" class="link sm" data-cpopen>יש לך קוד הנחה?</button>${cpErr ? `<small class="ferr">${esc(cpErr)}</small>` : ''}`;
     box.innerHTML = ls.length ? `${ls.map(l => `<div class="sl"><span>${lineName(l)}${notes[l.p.id] && firstOf(l) ? `<small>${esc(notes[l.p.id])}</small>` : ''}</span><span>${money(r2(l.q * unitP(l.p)))}</span></div>`).join('')}
       ${st.date ? `<div class="sl"><span><i>${st.method === 'delivery' ? 'משלוח' : 'איסוף'}:</i> יום ${DAYS[parse(st.date).getDay()]} ${fmtD(st.date)}${st.time ? ' · ' + st.time : ''}</span><span></span></div>` : ''}
-      ${totalsHtml()}${cp}` : `<p class="empty-sum">עוד לא נבחרו מוצרים.</p>${st.coupon ? `<div class="sl cpn ok"><span>קוד הנחה <span class="cptag">${esc(st.coupon.trim().toUpperCase())}</span><button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">✕</button><small>ההנחה תחושב אחרי בחירת המוצרים</small></span><span></span></div>` : ''}${cp}`;
+      ${totalsHtml()}${cp}` : `<p class="empty-sum">עוד לא נבחרו מוצרים.</p>${st.coupon ? `<div class="sl cpn ok"><span>קוד הנחה <span class="cptag">${esc(st.coupon.trim().toUpperCase())}</span><button type="button" class="x" data-cpx aria-label="הסרת קוד ההנחה">${ic('x')}</button><small>ההנחה תחושב אחרי בחירת המוצרים</small></span><span></span></div>` : ''}${cp}`;
     if (hadFocus && $('#f_cp')) $('#f_cp').focus({ preventScroll: true });
     const pn = $('#payNote'), rule = payRule() || cfg.payInfo || '';
-    if (pn) { pn.hidden = !rule; pn.textContent = rule ? '💳 ' + rule : ''; }
+    if (pn) { pn.hidden = !rule; pn.innerHTML = rule ? ic('card') + '<span>' + esc(rule) + '</span>' : ''; }
   }
   // הצעד הבא שחסר — הכפתור הראשי מוביל אליו
   function nextStep() {
     const n = count();
     if (!n) return { label: 'בחירת מוצרים', go: '#s-menu' };
-    if (stockFor(st.date) && n > stockLeft()) return stockLeft() ? { label: `נשארו רק ${stockLeft()} — להקטין כמות`, go: '#s-menu', msg: `נשארו רק ${stockLeft()} ${stockWord()} במלאי — נא להוריד ${n - stockLeft()}` } : { label: 'המלאי אזל', go: '#stock', msg: 'המלאי אזל 🤎' };
+    if (stockFor(st.date) && n > stockLeft()) return stockLeft() ? { label: `נשארו רק ${stockLeft()} — להקטין כמות`, go: '#s-menu', msg: `נשארו רק ${stockLeft()} ${stockWord()} במלאי — נא להוריד ${n - stockLeft()}` } : { label: 'המלאי אזל', go: '#stock', msg: 'המלאי אזל' };
     // מארז שלא הושלם (למשל נבחרו 4 מתוך 6)
     const openPack = cfg.products.find(p => packOf(p) && qtyOf(p) % packOf(p));
     if (openPack) { const left = packOf(openPack) - qtyOf(openPack) % packOf(openPack), miss = left === 1 ? 'חסרה עוד אחת' : `חסרות עוד ${left}`;
@@ -388,7 +431,7 @@
   const redraw = () => { drawSum(); drawBar(); drawGift(); if ($('#cartDlg') && $('#cartDlg').open) drawCart(); saveDraft(); };
   function setQty(id, o, d) {
     const p = prodOf(id); if (!p) return; const k = key(id, o), max = maxOf(p), cur = cart[k] || 0, pk = packOf(p);
-    if (d > 0 && stockFor(st.date) && count() >= stockLeft()) return toast(stockLeft() ? `נשארו רק ${stockLeft()} ${stockWord()} במלאי` : 'המלאי אזל 🤎');
+    if (d > 0 && stockFor(st.date) && count() >= stockLeft()) return toast(stockLeft() ? `נשארו רק ${stockLeft()} ${stockWord()} במלאי` : 'המלאי אזל');
     if (d > 0 && pk && qtyOf(p) >= max * pk) return toast(`אפשר להזמין עד ${max} מארזים`);
     if (d > 0 && !pk && cur >= max) return toast(`אפשר להזמין עד ${max} מ${p.name}`);
     const q = Math.max(cur + d, 0); if (q) cart[k] = q; else delete cart[k];
@@ -407,7 +450,7 @@
     giftErr = '';
     if (c && c.fatal) { st.coupon = ''; cpErr = c.reason; drawSum(); drawGift(); const i = $('#f_cp'); if (i) { i.value = code; i.classList.add('bad'); i.focus({ preventScroll: true }); } return; }
     cpErr = ''; cpOpen = false; redraw();
-    toast(c && c.ok ? `קוד ההנחה הופעל — חסכת ${money(c.discount)} 🎉` : c ? c.reason : '');
+    toast(c && c.ok ? `קוד ההנחה הופעל — חסכת ${money(c.discount)}` : c ? c.reason : '');
   }
 
   // ---------- אירועים ----------
@@ -510,7 +553,7 @@
   function done(order, res, snap, resumed) {
     const d = parse(order.date), sum = +res.total, due = +res.due, off = Math.round((snap.sub + snap.fee - sum) * 100) / 100, first = esc(order.name.split(' ')[0]);
     const when = `יום ${DAYS[d.getDay()]} ${fmtD(order.date)}${order.time ? ' בשעה ' + order.time : ''}`;
-    const text = `היי! שלחתי הזמנה #${res.ref} בטופס 🤎\n` + snap.ls.map(l => `• ${l.q} × ${l.p.name}${l.opt ? ' (' + l.opt + ')' : ''}`).join('\n') +
+    const text = `היי! שלחתי הזמנה #${res.ref} בטופס\n` + snap.ls.map(l => `• ${l.q} × ${l.p.name}${l.opt ? ' (' + l.opt + ')' : ''}`).join('\n') +
       `\n${when} · ${order.method === 'delivery' ? 'משלוח ל' + order.address : 'איסוף עצמי'}\nסה״כ: ${money(sum)}${due > 0 ? `\nלתשלום לאישור: ${money(due)}` : ''}\n${order.name}`;
     ['.bar', '#toast', '#cartDlg', '#imgDlg'].forEach(s => { const el = $(s); if (el) el.remove(); });
     const needPay = due > 0, bit = pay().bit ? String(pay().bit) : '', bitDigits = bit.replace(/\D/g, ''), pb = safeUrl(pay().paybox), bt = bitTarget();
@@ -528,7 +571,7 @@
       </div>` : '';
     app.innerHTML = `${preview ? '<div class="preview-banner">תצוגה מקדימה — כך ייראה המסך אחרי שליחה (שום דבר לא נשלח)</div>' : ''}<div class="card done">
       ${needPay && resumed ? '<div class="paybox-note" style="margin:0 0 12px;text-align:start">ההזמנה הזו עוד לא נשלחה. אם כבר שולם — לוחצים למטה על "שליחת ההזמנה".</div>' : ''}
-      <div class="ic" id="doneIc" style="${needPay ? 'background:var(--sand);color:var(--brown)' : ''}">${needPay ? '₪' : '✓'}</div>
+      <div class="ic" id="doneIc" style="${needPay ? 'background:var(--sand);color:var(--brown)' : ''}">${needPay ? '₪' : ic('check')}</div>
       <h1 style="margin-top:12px" id="doneH">${needPay ? `עוד שני צעדים, ${first}` : `תודה ${first}! ההזמנה התקבלה`}</h1>
       <p class="note" id="doneSub">${needPay ? `הזמנה <b>#${esc(res.ref)}</b> · ${when}<br><b>1.</b> משלמים · <b>2.</b> לוחצים "שליחת ההזמנה"` : `מספר הזמנה <b>#${esc(res.ref)}</b> · ${when}`}</p>
       ${needPay ? '<div class="send-h" style="margin-top:14px"><span class="n">1</span>תשלום</div>' : ''}
@@ -536,7 +579,7 @@
       <div class="sum">${snap.ls.map(l => `<div><span>${lineName(l)}</span><span>${money(r2(l.q * unitP(l.p)))}</span></div>`).join('')}
         ${snap.fee ? `<div><span>משלוח</span><span>${money(snap.fee)}</span></div>` : ''}${off > 0 ? `<div><span>קוד הנחה ${esc(order.couponCode)}</span><span style="color:var(--ok)">−${money(off)}</span></div>` : ''}<div><span>סה״כ</span><span>${money(sum)}</span></div></div>
       <div id="pickupAddr"></div>
-      ${!needPay && cfg.payInfo ? `<p class="note">💳 ${esc(cfg.payInfo)}</p>` : ''}
+      ${!needPay && cfg.payInfo ? `<p class="note">${ic('card')} ${esc(cfg.payInfo)}</p>` : ''}
       ${cfg.phone ? `<p class="note">${needPay ? 'שאלות? אפשר לשלוח לי הודעה:' : 'אחזור עם אישור סופי. אפשר גם לשלוח לי הודעה:'}</p>` : (needPay ? '' : '<p class="note">אחזור עם אישור סופי.</p>')}
       ${cfg.phone ? `<a class="btn wa" href="https://wa.me/${esc(cfg.phone)}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">שליחת הודעה בוואטסאפ</a>` : ''}
       <div style="margin-top:12px" id="againBox">${!needPay ? '<button type="button" class="btn ghost" data-reload>הזמנה נוספת</button>' : resumed ? '<button type="button" class="link sm" data-fresh>ההזמנה הזו כבר לא רלוונטית — להתחיל הזמנה חדשה</button>' : ''}</div></div>`;
@@ -550,18 +593,18 @@
     }
     const sent = method => {
       store.del(PENDING()); if (leaveGuard) { removeEventListener('beforeunload', leaveGuard); leaveGuard = null; }
-      $('#claimBox').innerHTML = `<div class="paid-ok">✓ ההזמנה נשלחה! היא תאושר ברגע שאוודא שהתשלום${method ? ' ב' + esc(method) : ''} נכנס.</div>`;
+      $('#claimBox').innerHTML = `<div class="paid-ok">${ic('check')} ההזמנה נשלחה! היא תאושר ברגע שאוודא שהתשלום${method ? ' ב' + esc(method) : ''} נכנס.</div>`;
       $('#doneH').textContent = `תודה ${order.name.split(' ')[0]}! ההזמנה נשלחה`;
       $('#doneSub').innerHTML = `מספר הזמנה <b>#${esc(res.ref)}</b> · ${when}`;
-      const ic = $('#doneIc'); ic.textContent = '✓'; ic.style.cssText = '';
+      const di = $('#doneIc'); di.innerHTML = ic('check'); di.style.cssText = '';
       $('#againBox').innerHTML = '<button type="button" class="btn ghost" data-reload>הזמנה נוספת</button>';
       scrollTo({ top: 0, behavior: 'smooth' });
     };
     // כתובת האיסוף: מוצגת רק אחרי שליחה, עם העתקה ושיתוף בוואטסאפ (למי שאוספת בשבילך)
     const showAddr = a => {
       if (!a || !$('#pickupAddr')) return;
-      const share = `📍 איסוף מ״${cfg.bizName || 'על הגשר'}״: ${a}\nהזמנה #${res.ref} · ${when}\nעל שם ${order.name}`;
-      $('#pickupAddr').innerHTML = `<div class="addr">📍 איסוף מ: <b>${esc(a)}</b><div class="addr-acts">
+      const share = `איסוף מ״${cfg.bizName || 'על הגשר'}״: ${a}\nהזמנה #${res.ref} · ${when}\nעל שם ${order.name}`;
+      $('#pickupAddr').innerHTML = `<div class="addr">${ic('pin')} איסוף מ: <b>${esc(a)}</b><div class="addr-acts">
         <button type="button" class="btn ghost sm" data-copy="${esc(a)}">העתקת הכתובת</button>
         <a class="btn wa sm" href="https://wa.me/?text=${encodeURIComponent(share)}" target="_blank" rel="noopener">שליחת הכתובת בוואטסאפ</a>
         <a class="btn ghost sm" href="https://waze.com/ul?q=${encodeURIComponent(a)}&navigate=yes" target="_blank" rel="noopener noreferrer">ניווט בוויז</a></div></div>`;
@@ -572,11 +615,11 @@
     }
     app.onclick = async e => {
       const c = e.target.closest('[data-copy]');
-      if (c) { const lbl = c.dataset.lbl || (c.dataset.lbl = c.textContent); c.textContent = (await copyText(c.dataset.copy)) ? 'הועתק ✓' : c.dataset.copy; setTimeout(() => { c.textContent = lbl; }, 2500); return; }
+      if (c) { const lbl = c.dataset.lbl || (c.dataset.lbl = c.textContent); c.textContent = (await copyText(c.dataset.copy)) ? 'הועתק' : c.dataset.copy; setTimeout(() => { c.textContent = lbl; }, 2500); return; }
       // פתיחת ביט: מעתיקים את המספר (בלי לעצור את פתיחת האפליקציה) ומסבירים מה לעשות שם
       // מעבר לאפליקציית ביט באותו חלון (אנדרואיד) — בלי אזהרת "לצאת מהדף?"; ההזמנה שמורה בטלפון בכל מקרה
       if (e.target.closest('[data-bit]') && leaveGuard) { const g = leaveGuard; removeEventListener('beforeunload', g); setTimeout(() => { if (leaveGuard === g) addEventListener('beforeunload', g); }, 4000); }
-      if (e.target.closest('[data-bit]')) { if (!bt.direct) { copyText(bitDigits); const h = $('#bitHint'); if (h) h.innerHTML = `<b>המספר הועתק ✓</b> בביט: העברה ← הדבקת המספר ← ${money(due)} ← בהערה: הזמנה #${esc(res.ref)}`; } return; }
+      if (e.target.closest('[data-bit]')) { if (!bt.direct) { copyText(bitDigits); const h = $('#bitHint'); if (h) h.innerHTML = `<b>המספר הועתק</b> בביט: העברה ← הדבקת המספר ← ${money(due)} ← בהערה: הזמנה #${esc(res.ref)}`; } return; }
       if (e.target.closest('[data-fresh]')) {
         if (!confirm('להתחיל הזמנה חדשה? ההזמנה הזו לא תישלח.')) return;
         store.del(PENDING()); if (leaveGuard) { removeEventListener('beforeunload', leaveGuard); leaveGuard = null; } location.reload(); return;

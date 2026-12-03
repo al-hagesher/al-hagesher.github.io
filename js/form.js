@@ -419,7 +419,17 @@
       ${k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}">${dayLbl ? `<div class="small muted">📅 ל${U.esc(dayLbl)}</div>` : ''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? '🔥 ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>`
         : `<div class="prep" style="display:block;text-align:center"><b>${U.esc(t.outMsg)}</b></div>`}
       <div class="stock-sum"><div><b>${k.sold}</b><span>${k.date ? `כבר הוזמנו ל${U.esc(dayLbl)}` : 'כבר הוזמנו'}</span></div><div><b>${k.left}</b><span>נשארו</span></div><div><b>${k.total}</b><span>במלאי</span></div></div>
-      <div class="small muted" style="margin-top:6px;text-align:center">${F.liveLeft != null ? `✓ זה בדיוק מה שהלקוחות רואות בטופס עכשיו${k0.left > k.left ? ` — כולל הזמנות שעוד לא נקלטו לאפליקציה (${k0.left - k.left} ${U.esc(String(f.minItemsWord || '').trim() || 'יחידות')})` : ''}` : navigator.onLine ? 'בודקת מול הטופס…' : 'אין אינטרנט — מוצג החישוב במכשיר'}</div>
+      ${(() => {
+        // פירוט: אילו הזמנות נספרו ובכמה — כדי שאפשר לבדוק בעיניים
+        const rows = Object.entries(k0.counted || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ o: A.state.orders.find(x => x.id === id), n })).filter(r => r.o)
+          .sort((a, b) => (a.o.time || '').localeCompare(b.o.time || '') || a.o.num - b.o.num);
+        const pending = k0.left - k.left;
+        return rows.length || pending > 0 ? `<details class="stock-list"><summary>פירוט — ${rows.length} הזמנות${pending > 0 ? ` + ${pending} שעוד לא נקלטו` : ''}</summary>
+          ${rows.map(r => `<div class="sl-row" data-order="${U.esc(r.o.id)}"><span>#${r.o.num} · ${U.esc(r.o.customerName || 'ללא שם')}${r.o.time ? ` · ${U.esc(r.o.time)}` : ''}</span><b>${r.n}</b></div>`).join('')}
+          ${pending > 0 ? `<div class="sl-row muted"><span>הזמנות חדשות מהטופס שעוד לא נקלטו לאפליקציה</span><b>${pending}</b></div>` : ''}
+          <div class="sl-row tot"><span>סה״כ</span><b>${k.sold}</b></div></details>` : '';
+      })()}
+      <div class="small muted" style="margin-top:6px;text-align:center">${F.liveLeft != null ? '✓ זה בדיוק מה שהלקוחות רואות בטופס עכשיו' : navigator.onLine ? 'בודקת מול הטופס…' : 'אין אינטרנט — מוצג החישוב במכשיר'}</div>
       <p class="small muted" style="margin:8px 0 6px">${k.date ? `נספרות <b>כל</b> ההזמנות ל${U.esc(dayLbl)} — גם כאלה שהגיעו לפני שהפעלת את הספירה` : `נספרות הזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}`}: מהטופס (גם כאלה שעוד לא נקלטו) והזמנות שהזנת ידנית. הזמנה שבוטלה או נמחקה — חוזרת למלאי; שינוי כמות בהזמנה — מתעדכן.</p>
       ${k.date ? '' : `<button class="btn sm ghost" data-act="stockReset">${A.icon('clock')}סבב חדש — להתחיל לספור מעכשיו</button>`}` : '<p class="small muted" style="margin:8px 0 0">למשל: 60 סופגניות לשישי — הלקוחות רואות כמה נשארו, וכשנגמר אי אפשר להזמין לאותו יום.</p>'}
     </div>`;
@@ -672,6 +682,7 @@
       };
       main.onclick = async e => {
         if (e.target.matches('[data-selectall]')) { e.target.select(); return; }
+        const od = e.target.closest('.stock-list [data-order]'); if (od) { A.openOrder(od.dataset.order); return; }
         const b = e.target.closest('[data-tab],[data-filter],[data-move],[data-catmove],[data-edit],[data-bulk],[data-unblock],[data-unopen],[data-act]'); if (!b) return;
         const d = b.dataset;
         if (d.tab) { ui.tab = d.tab; drawTab(); if (b.classList.contains('fp-link')) $('.fp-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

@@ -754,6 +754,11 @@ html.locked { overflow: hidden; }
 .stock-sum > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 12px; background: var(--sand-2); border: 1px solid var(--line); text-align: center; }
 .stock-sum b { font-size: 1.5rem; line-height: 1.15; color: var(--brown); }
 .stock-sum span { font-size: .8rem; color: var(--muted); }
+.stock-list { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--paper, #fff); }
+.stock-list summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+.stock-list .sl-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 2px; border-top: 1px solid var(--line); font-size: .9rem; }
+.stock-list .sl-row[data-order] { cursor: pointer; }
+.stock-list .sl-row.tot { font-weight: 700; }
 .stock-sentence { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .stock-sentence input { flex: 1 1 120px; min-width: 0; }
 .stock-n { flex: none; min-width: 44px; text-align: center; padding: 8px 10px; border-radius: 10px; background: var(--brown); color: var(--cream, #fff); font-size: 1.15rem; }

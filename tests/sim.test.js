@@ -766,7 +766,8 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
       mk('form-0', '2026-12-04', [{ name: 'סופגניה קלאסית', qty: 7 }], { createdTs: '2026-12-01T09:00:00.000Z' })  // לפני תחילת הסבב — לא נספרת
     ];
     // השרת: סכום הרשימה שהאפליקציה שולחת (counted) + הזמנות טופס בסבב שהאפליקציה עוד לא מכירה
-    const serverSold = (counted, rows) => Object.values(counted).reduce((s, n) => s + n, 0) + rows.filter(r => !(('form-' + r.id) in counted)).reduce((s, r) => s + r.units, 0);
+    // (הזמנה שכבר נקלטה לאפליקציה ולא ברשימה = נמחקה — השרת לא סופר אותה)
+    const serverSold = (counted, rows) => Object.values(counted).reduce((s, n) => s + n, 0) + rows.filter(r => !(('form-' + r.id) in counted) && !r.imported).reduce((s, r) => s + r.units, 0);
     const k = A.form.stock();
     assert.strictEqual(k.sold, 6 + 6 + 10, 'נמכרו: 2 הזמנות טופס + ידנית (בלי עוגה, בלי מבוטלת, בלי ישנה)');
     assert.strictEqual(k.left, 60 - 22);
@@ -795,6 +796,9 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     const f2 = S.orders.find(o => o.id === 'form-2'); S.orders = S.orders.filter(o => o !== f2); A.form.noteGone(f2);
     assert.strictEqual(A.form.stock().sold, 3); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 3, 'הזמנה שנמחקה חוזרת למלאי');
     S.orders.push(f2); A.form.noteGone(f2, true); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 9, 'ביטול המחיקה');
+    // הזמנה שנמחקה עוד לפני שהיה מעקב מחיקות (לא ב־stockGone): השרת יודע שכבר נקלטה — ולא סופר אותה
+    assert.strictEqual(serverSold(A.form.stock().counted, [...rows11, { id: 60, units: 6, imported: true }]), 9, 'הזמנה ישנה שנמחקה — לא נספרת');
+    assert.strictEqual(serverSold(A.form.stock().counted, [...rows11, { id: 61, units: 6 }]), 15, 'הזמנה חדשה שעוד לא נקלטה — נספרת');
     // הזמנה מהטופס שהוזזה ליום אחר: השרת עדיין רואה אותה ב־11.12 — ברשימה עם 0, כך שהיא לא נספרת
     f2.formDate = '2026-12-11'; f2.date = '2026-12-18';
     assert.strictEqual(A.form.stock().counted['form-2'], 0); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 3);

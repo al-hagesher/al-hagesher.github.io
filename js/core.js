@@ -212,6 +212,13 @@
     const x = SEC() && v != null ? await A.secure.sealKv(v) : v;
     try { await idbPut(x, key); } catch (e) { try { root.localStorage.setItem(DB + ':' + key, JSON.stringify(x)); } catch (e2) { } }
   };
+  // היום הקרוב שפתוח להזמנות בטופס (לפי ימים פתוחים / תאריכים מסוימים / ימים סגורים / כמה ימים מראש)
+  A.nextOpenDay = f => {
+    const t = U.today(), only = (f.onlyDates || []).filter(d => d >= t).sort();
+    if (only.length) return only[0];
+    for (let i = +f.leadDays || 0; i <= 21; i++) { const d = U.addDays(t, i), day = f.days && f.days[U.parse(d).getDay()]; if (day && day.on && !(f.blocked || []).includes(d)) return d; }
+    return '';
+  };
   A.normalize = s => {
     const d = A.defaults();
     s = Object.assign(d, s || {});
@@ -244,6 +251,18 @@
     s.form.delivery = Object.assign(A.formDefaults().delivery, s.form.delivery || {});
     s.form.pay = Object.assign(A.formDefaults().pay, s.form.pay || {});
     s.form.stock = Object.assign(A.formDefaults().stock, s.form.stock && typeof s.form.stock === 'object' ? s.form.stock : {});
+    if (!Array.isArray(s.form.stockGone)) s.form.stockGone = [];
+    {
+      const st = s.form.stock;
+      // נוסח ישן ("נשארו רק (N) סופגניות…") ← "לפני המספר" + "אחרי המספר"
+      if (st.text && st.before == null && st.after == null) {
+        const parts = String(st.text).split(/\{n\}|\{N\}|\(N\)|\(n\)|\[N\]|\[n\]|\bN\b/);
+        if (parts.length >= 2) { st.before = parts[0].trim(); st.after = parts.slice(1).join(' ').trim(); }
+        delete st.text;
+      }
+      // מלאי שהופעל לפני שהיה "לאיזה יום" — פעם אחת: היום הקרוב שפתוח להזמנות (למשל שישי הזה)
+      if (st.on && st.date === undefined) st.date = A.nextOpenDay ? A.nextOpenDay(s.form) : '';
+    }
     if (!Array.isArray(s.form.blocked)) s.form.blocked = [];
     if (!s.form.products || typeof s.form.products !== 'object') s.form.products = {};
     if (!Array.isArray(s.form.customProducts)) s.form.customProducts = [];

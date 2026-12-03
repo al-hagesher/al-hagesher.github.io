@@ -117,7 +117,7 @@
   const stockDay = () => stockDate() ? `יום ${DAYS[parse(stockDate()).getDay()]} ${fmtD(stockDate())}` : '';
   const stockWord = () => String((cfg.stock && cfg.stock.word) || cfg.minItemsWord || '').trim() || 'יחידות';
   // הטקסטים נכתבים בהגדרות הטופס באפליקציה: {n} = כמה נשארו, {p} = אחוז
-  const stockFill = (s, left, pct) => String(s || '').replace(/\{n\}/g, left).replace(/\{p\}/g, pct);
+  const stockFill = (s, left, pct) => String(s || '').replace(/\{n\}|\{N\}|\(N\)|\(n\)/g, left).replace(/\{p\}/g, pct);
   const outMsg = () => String((cfg.stock && cfg.stock.outMsg) || 'המלאי אזל 🤎 תודה רבה! ההזמנות נסגרו.');
   function drawStock() {
     const box = $('#stock'); if (!box || !stockOn()) return;

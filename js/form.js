@@ -71,28 +71,35 @@
     return !o.createdAt || o.createdAt >= String(since).slice(0, 10); // הזמנה ישנה בלי שעה — לפי היום
   };
   const isFormOrder = o => String(o.id || '').startsWith('form-');
+  const allUnits = o => (o.items || []).reduce((s, i) => s + (+i.qty || 0), 0);
+  // מחיקת הזמנה מהטופס: רושמים כמה יחידות השרת עדיין סופר עבורה (וביטול המחיקה מוחק את הרישום)
+  F.noteGone = (o, undo) => {
+    if (!isFormOrder(o)) return;
+    const f = fs(), list = (f.stockGone || []).filter(g => g.id !== o.id);
+    if (!undo) list.push({ id: o.id, date: o.date, ts: o.createdTs || '', units: o.formUnits != null ? +o.formUnits || 0 : allUnits(o) });
+    f.stockGone = list.slice(-300);
+  };
   const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   // מלאי לתאריך מסירה מסוים (למשל שישי הזה): נספרות רק הזמנות לאותו יום; בלי תאריך — כל ההזמנות מאז תחילת הסבב
   F.stock = () => {
     const st = fs().stock || {}, names = stockNames(), date = isDate(st.date) ? st.date : '';
+    // inRound: האם הזמנה שייכת לספירה (לפי יום המסירה, או מאז תחילת הסבב)
+    const inRound = o => date ? o.date === date : sinceOk(o, st.since);
     let other = 0, sold = 0;
     A.state.orders.forEach(o => {
-      if (date ? o.date !== date : !sinceOk(o, st.since)) return;
-      const u = F.unitsOf(o, names); if (!u) return;
-      if (o.status !== 'cancelled') sold += u;
-      if (isFormOrder(o)) { if (o.status === 'cancelled') other -= u; }
-      else if (o.status !== 'cancelled') other += u;
+      if (!inRound(o)) return;
+      // השרת סופר כל הזמנה מהטופס לפי הכמות המקורית (formUnits). כאן: מה שבאמת נשאר בהזמנה (אחרי עריכה/ביטול)
+      const actual = o.status === 'cancelled' ? 0 : F.unitsOf(o, names);
+      const counted = isFormOrder(o) ? (o.formUnits != null ? +o.formUnits || 0 : allUnits(o)) : 0;
+      sold += actual; other += actual - counted;
     });
+    // הזמנות מהטופס שנמחקו מהאפליקציה — השרת עדיין סופר אותן, אז מחזירים אותן למלאי
+    (fs().stockGone || []).forEach(g => { if (date ? g.date === date : sinceOk({ createdTs: g.ts, createdAt: g.date }, st.since)) other -= +g.units || 0; });
     const total = Math.max(0, Math.round(+st.total || 0));
     return { on: !!st.on && total > 0, total, date, since: st.since || '', show: 'units', other, sold, left: Math.max(0, total - sold) };
   };
   // היום הקרוב שפתוח להזמנות בטופס (ברירת מחדל לתאריך המלאי)
-  F.nextOpenDate = () => {
-    const f = fs(), only = (f.onlyDates || []).filter(d => d >= U.today()).sort();
-    if (only.length) return only[0];
-    for (let i = +f.leadDays || 0; i <= 21; i++) { const d = U.addDays(U.today(), i); if (f.days[U.parse(d).getDay()] && f.days[U.parse(d).getDay()].on && !(f.blocked || []).includes(d)) return d; }
-    return '';
-  };
+  F.nextOpenDate = () => A.nextOpenDay(fs());
   // טקסטים של הספירה לאחור — פשוט: "לפני המספר" + המספר + "אחרי המספר" (למשל: נשארו 13 סופגניות)
   F.stockDefaults = f => ({ before: 'נשארו', after: String(f.minItemsWord || '').trim() || 'סופגניות', sub: 'הזמנות עד גמר המלאי', lowText: 'כמעט נגמר!', outMsg: 'המלאי אזל 🤎 תודה רבה! ההזמנות נסגרו.' });
   const clip = (s, n) => String(s || '').trim().slice(0, n);
@@ -242,7 +249,8 @@
           source: 'טופס הזמנה', notes: [p.notes, ...itemNotes].filter(Boolean).join(' · '), allergies: p.allergies || '', status: 'new',
           // התאריך המקומי (ישראל) — בלי זה הזמנה שנשלחה אחרי חצות נרשמה ביום הקודם
           createdAt: row.created_at && !isNaN(new Date(row.created_at)) ? U.iso(new Date(row.created_at)) : U.today(), createdTs: row.created_at || '',
-          payMode: p.payMode || 'none', payDue: +p.amountDue || 0, payClaim: claim
+          payMode: p.payMode || 'none', payDue: +p.amountDue || 0, payClaim: claim,
+          formUnits: p.items.reduce((s, i) => s + (+i.qty || 0), 0) // כמה השרת סופר במלאי עבור ההזמנה הזו
         };
         A.state.orders.push(o); added.push(o);
       });
@@ -399,7 +407,8 @@
       <div class="small muted" style="margin:12px 0 4px;font-weight:600">כך זה נראה בטופס עכשיו:</div>
       ${k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}">${dayLbl ? `<div class="small muted">📅 ל${U.esc(dayLbl)}</div>` : ''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? '🔥 ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>`
         : `<div class="prep" style="display:block;text-align:center"><b>${U.esc(t.outMsg)}</b></div>`}
-      <p class="small muted" style="margin:10px 0 6px">נמכרו ${k.sold} מתוך ${k.total}${k.date ? '' : ` · נספרות הזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}`}. נספרות גם הזמנות שעוד לא נקלטו וגם הזמנות שהזנת ידנית; הזמנה שבוטלה חוזרת למלאי.</p>
+      <div class="stock-sum"><div><b>${k.sold}</b><span>${k.date ? `כבר הוזמנו ל${U.esc(dayLbl)}` : 'כבר הוזמנו'}</span></div><div><b>${k.left}</b><span>נשארו</span></div><div><b>${k.total}</b><span>במלאי</span></div></div>
+      <p class="small muted" style="margin:8px 0 6px">${k.date ? `נספרות <b>כל</b> ההזמנות ל${U.esc(dayLbl)} — גם כאלה שהגיעו לפני שהפעלת את הספירה` : `נספרות הזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}`}: מהטופס (גם כאלה שעוד לא נקלטו) והזמנות שהזנת ידנית. הזמנה שבוטלה או נמחקה — חוזרת למלאי; שינוי כמות בהזמנה — מתעדכן.</p>
       ${k.date ? '' : `<button class="btn sm ghost" data-act="stockReset">${A.icon('clock')}סבב חדש — להתחיל לספור מעכשיו</button>`}` : '<p class="small muted" style="margin:8px 0 0">למשל: 60 סופגניות לשישי — הלקוחות רואות כמה נשארו, וכשנגמר אי אפשר להזמין לאותו יום.</p>'}
     </div>`;
   };
@@ -601,7 +610,7 @@
       }
       const link = F.link(), $ = q => main.querySelector(q);
       A.setActions(`<a class="btn ghost" href="${U.esc(link)}" target="_blank" rel="noopener">${A.icon('link')}צפייה בטופס</a>`);
-      main.innerHTML = `${topHtml(link)}<div id="fpStock">${stockBox(f)}</div>
+      main.innerHTML = `<div id="fpStock">${stockBox(f)}</div>${topHtml(link)}
         <div class="seg scroll fp-tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${ui.tab === k}" class="${ui.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div id="fpTab">${tabHtml()}</div>`;
       F.render(); drawQr(link);

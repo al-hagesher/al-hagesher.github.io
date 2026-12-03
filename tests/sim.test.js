@@ -784,6 +784,13 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.strictEqual(kd.date, '2026-12-11'); assert.strictEqual(kd.sold, 12, 'רק 11.12, בלי מבוטלת');
     assert.strictEqual(kd.other, -5, 'הזמנת טופס מבוטלת ל־11.12 חוזרת למלאי; הידנית ל־18.12 לא נספרת');
     assert.strictEqual((await A.form.buildConfig()).stock.date, '2026-12-11');
+    // עריכת כמות בהזמנה מהטופס (השרת ספר 6, נשארו 3) ומחיקה של הזמנה — הספירה מתעדכנת
+    const f1 = S.orders.find(o => o.id === 'form-1'); f1.formUnits = 6; f1.items[0].qty = 1; // 4→1
+    assert.strictEqual(A.form.stock().sold, 9, 'אחרי עריכה: 3 + 6'); assert.strictEqual(A.form.stock().other, -3 - 5);
+    const f2 = S.orders.find(o => o.id === 'form-2'); S.orders = S.orders.filter(o => o !== f2); A.form.noteGone(f2);
+    assert.strictEqual(A.form.stock().sold, 3); assert.strictEqual(A.form.stock().other, -3 - 5 - 6, 'הזמנה שנמחקה חוזרת למלאי');
+    S.orders.push(f2); A.form.noteGone(f2, true); assert.strictEqual(A.form.stock().other, -3 - 5, 'ביטול המחיקה');
+    f1.items[0].qty = 4; delete f1.formUnits;
     S.form.stock.date = '';
     S.form.stock.on = false; assert.deepStrictEqual((await A.form.buildConfig()).stock, { on: false });
     // כמה להכין ב־11.12: בלי המבוטלת, לפי מוצר וטעם
@@ -796,6 +803,12 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.strictEqual(r.items.find(i => i.name === 'סופגניה קלאסית').qty, 14);
     assert.strictEqual(r.total, 12 + 10 + 1);
     A.state = keep;
+    // נוסח ישן עם (N) עובר ל"לפני" / "אחרי"; ותאריך המלאי נקבע פעם אחת ליום הפתוח הקרוב
+    const old = A.normalize({ form: { enabled: true, leadDays: 1, days: { 5: { on: true, from: '08:00', to: '13:00' } }, stock: { on: true, total: 80, text: 'נשארו רק (N) סופגניות אל תפספסו!' } } });
+    assert.strictEqual(old.form.stock.before, 'נשארו רק'); assert.strictEqual(old.form.stock.after, 'סופגניות אל תפספסו!'); assert.ok(!('text' in old.form.stock));
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(old.form.stock.date) && U.parse(old.form.stock.date).getDay() === 5, 'שישי הקרוב');
+    old.form.stock.date = ''; assert.strictEqual(A.normalize(old).form.stock.date, '', 'תאריך שנמחק בכוונה — לא חוזר');
+    assert.strictEqual(A.normalize({ form: { stock: { on: true, text: 'נשארו {n} סופגניות' } } }).form.stock.after, 'סופגניות');
   });
   console.log(`\n${n} בדיקות עברו`);
 })().catch(e => { console.error(e); process.exit(1); });

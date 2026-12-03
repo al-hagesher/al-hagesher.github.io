@@ -609,7 +609,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   body.home .topbar .mini-logo { display: none; }
   body.home .topbar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   #toast { bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); }
-  .seg.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .seg.scroll { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .seg.scroll::-webkit-scrollbar { display: none; }
   .seg.scroll button { flex: none; white-space: nowrap; }
 }
@@ -750,6 +750,10 @@ html.locked { overflow: hidden; }
 .prep-h { font-weight: 700; color: var(--brown); display: inline-flex; align-items: center; gap: 5px; }
 .prep-i { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 99px; background: var(--paper, #fff); border: 1px solid var(--line-2); font-size: .9rem; }
 .prep-i b { font-size: 1.05rem; color: var(--brown); }
+.stock-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.stock-sum > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 12px; background: var(--sand-2); border: 1px solid var(--line); text-align: center; }
+.stock-sum b { font-size: 1.5rem; line-height: 1.15; color: var(--brown); }
+.stock-sum span { font-size: .8rem; color: var(--muted); }
 .stock-sentence { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .stock-sentence input { flex: 1 1 120px; min-width: 0; }
 .stock-n { flex: none; min-width: 44px; text-align: center; padding: 8px 10px; border-radius: 10px; background: var(--brown); color: var(--cream, #fff); font-size: 1.15rem; }

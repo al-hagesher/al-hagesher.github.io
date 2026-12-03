@@ -765,14 +765,18 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
       mk('man-1', '2026-12-18', [{ name: 'סופגניה קלאסית', qty: 10 }, { name: 'עוגת גבינה', qty: 1 }], { createdTs: '' , createdAt: '2026-12-03' }), // ידנית; עוגה לא נספרת
       mk('form-0', '2026-12-04', [{ name: 'סופגניה קלאסית', qty: 7 }], { createdTs: '2026-12-01T09:00:00.000Z' })  // לפני תחילת הסבב — לא נספרת
     ];
+    // השרת: סכום הרשימה שהאפליקציה שולחת (counted) + הזמנות טופס בסבב שהאפליקציה עוד לא מכירה
+    const serverSold = (counted, rows) => Object.values(counted).reduce((s, n) => s + n, 0) + rows.filter(r => !(('form-' + r.id) in counted)).reduce((s, r) => s + r.units, 0);
     const k = A.form.stock();
     assert.strictEqual(k.sold, 6 + 6 + 10, 'נמכרו: 2 הזמנות טופס + ידנית (בלי עוגה, בלי מבוטלת, בלי ישנה)');
     assert.strictEqual(k.left, 60 - 22);
-    // התיקון שנשלח לשרת: + ידניות (10) − מבוטלות מהטופס (5). השרת סופר בעצמו את כל הזמנות הטופס מאז הסבב (6+6+5)
-    assert.strictEqual(k.other, 10 - 5);
-    assert.strictEqual((6 + 6 + 5) + k.other, k.sold, 'השרת והאפליקציה מגיעים לאותו מספר');
+    assert.deepStrictEqual(k.counted, { 'form-1': 6, 'form-2': 6, 'form-3': 0, 'man-1': 10 }, 'מבוטלת = 0; ישנה מלפני הסבב — לא ברשימה');
+    // שורות השרת מאז הסבב: 1, 2, 3 (כולל המבוטלת, כמות מקורית) + הזמנה 9 שעוד לא נקלטה לאפליקציה
+    const rowsSince = [{ id: 1, units: 6 }, { id: 2, units: 6 }, { id: 3, units: 5 }, { id: 9, units: 4 }];
+    assert.strictEqual(serverSold(k.counted, rowsSince), 22 + 4, 'השרת = האפליקציה + מה שעוד לא נקלט');
     const cfg = await A.form.buildConfig();
-    assert.ok(cfg.stock.on && cfg.stock.total === 60 && cfg.stock.other === 5 && cfg.stock.since === S.form.stock.since);
+    assert.ok(cfg.stock.on && cfg.stock.total === 60 && cfg.stock.other === 0 && cfg.stock.since === S.form.stock.since);
+    assert.deepStrictEqual(cfg.stock.counted, k.counted);
     assert.strictEqual(cfg.stock.text, 'נשארו {n} סופגניות', 'ברירת מחדל');
     S.form.stock.before = 'רק'; S.form.stock.after = 'סופגניות נשארו! 🍩'; S.form.stock.outMsg = 'נגמר! תודה 🤎';
     const c2 = await A.form.buildConfig();
@@ -782,14 +786,19 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     S.form.stock.date = '2026-12-11';
     const kd = A.form.stock();
     assert.strictEqual(kd.date, '2026-12-11'); assert.strictEqual(kd.sold, 12, 'רק 11.12, בלי מבוטלת');
-    assert.strictEqual(kd.other, -5, 'הזמנת טופס מבוטלת ל־11.12 חוזרת למלאי; הידנית ל־18.12 לא נספרת');
+    const rows11 = [{ id: 1, units: 6 }, { id: 2, units: 6 }, { id: 3, units: 5 }];
+    assert.strictEqual(serverSold(kd.counted, rows11), 12, 'השרת = האפליקציה');
     assert.strictEqual((await A.form.buildConfig()).stock.date, '2026-12-11');
-    // עריכת כמות בהזמנה מהטופס (השרת ספר 6, נשארו 3) ומחיקה של הזמנה — הספירה מתעדכנת
-    const f1 = S.orders.find(o => o.id === 'form-1'); f1.formUnits = 6; f1.items[0].qty = 1; // 4→1
-    assert.strictEqual(A.form.stock().sold, 9, 'אחרי עריכה: 3 + 6'); assert.strictEqual(A.form.stock().other, -3 - 5);
+    // עריכת כמות בהזמנה מהטופס (4→1), מחיקה, וביטול מחיקה — השרת והאפליקציה תמיד זהים
+    const f1 = S.orders.find(o => o.id === 'form-1'); f1.formUnits = 6; f1.items[0].qty = 1;
+    assert.strictEqual(A.form.stock().sold, 9); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 9);
     const f2 = S.orders.find(o => o.id === 'form-2'); S.orders = S.orders.filter(o => o !== f2); A.form.noteGone(f2);
-    assert.strictEqual(A.form.stock().sold, 3); assert.strictEqual(A.form.stock().other, -3 - 5 - 6, 'הזמנה שנמחקה חוזרת למלאי');
-    S.orders.push(f2); A.form.noteGone(f2, true); assert.strictEqual(A.form.stock().other, -3 - 5, 'ביטול המחיקה');
+    assert.strictEqual(A.form.stock().sold, 3); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 3, 'הזמנה שנמחקה חוזרת למלאי');
+    S.orders.push(f2); A.form.noteGone(f2, true); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 9, 'ביטול המחיקה');
+    // הזמנה מהטופס שהוזזה ליום אחר: השרת עדיין רואה אותה ב־11.12 — ברשימה עם 0, כך שהיא לא נספרת
+    f2.formDate = '2026-12-11'; f2.date = '2026-12-18';
+    assert.strictEqual(A.form.stock().counted['form-2'], 0); assert.strictEqual(serverSold(A.form.stock().counted, rows11), 3);
+    f2.date = '2026-12-11'; delete f2.formDate;
     f1.items[0].qty = 4; delete f1.formUnits;
     S.form.stock.date = '';
     S.form.stock.on = false; assert.deepStrictEqual((await A.form.buildConfig()).stock, { on: false });

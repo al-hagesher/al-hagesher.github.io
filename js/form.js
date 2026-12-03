@@ -76,7 +76,7 @@
   F.noteGone = (o, undo) => {
     if (!isFormOrder(o)) return;
     const f = fs(), list = (f.stockGone || []).filter(g => g.id !== o.id);
-    if (!undo) list.push({ id: o.id, date: o.date, ts: o.createdTs || '', units: o.formUnits != null ? +o.formUnits || 0 : allUnits(o) });
+    if (!undo) list.push({ id: o.id, date: o.formDate || o.date, ts: o.createdTs || '', units: o.formUnits != null ? +o.formUnits || 0 : allUnits(o) });
     f.stockGone = list.slice(-300);
   };
   const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
@@ -85,18 +85,19 @@
     const st = fs().stock || {}, names = stockNames(), date = isDate(st.date) ? st.date : '';
     // inRound: האם הזמנה שייכת לספירה (לפי יום המסירה, או מאז תחילת הסבב)
     const inRound = o => date ? o.date === date : sinceOk(o, st.since);
-    let other = 0, sold = 0;
+    // counted: כל הזמנה שהאפליקציה מכירה ושייכת לספירה ← כמה יחידות באמת יש בה עכשיו (בוטלה / נמחקה / הועברה ליום אחר = 0).
+    // השרת מחבר את הרשימה הזו + הזמנות מהטופס שעוד לא הגיעו לאפליקציה — כך הספירה זהה בשרת ובאפליקציה.
+    const serverRound = o => date ? (o.formDate || o.date) === date : sinceOk(o, st.since); // איך השרת רואה הזמנה מהטופס (לפי התאריך המקורי)
+    const counted = {};
     A.state.orders.forEach(o => {
-      if (!inRound(o)) return;
-      // השרת סופר כל הזמנה מהטופס לפי הכמות המקורית (formUnits). כאן: מה שבאמת נשאר בהזמנה (אחרי עריכה/ביטול)
-      const actual = o.status === 'cancelled' ? 0 : F.unitsOf(o, names);
-      const counted = isFormOrder(o) ? (o.formUnits != null ? +o.formUnits || 0 : allUnits(o)) : 0;
-      sold += actual; other += actual - counted;
+      const inR = inRound(o);
+      if (!inR && !(isFormOrder(o) && serverRound(o))) return;
+      counted[o.id] = inR && o.status !== 'cancelled' ? F.unitsOf(o, names) : 0;
     });
-    // הזמנות מהטופס שנמחקו מהאפליקציה — השרת עדיין סופר אותן, אז מחזירים אותן למלאי
-    (fs().stockGone || []).forEach(g => { if (date ? g.date === date : sinceOk({ createdTs: g.ts, createdAt: g.date }, st.since)) other -= +g.units || 0; });
+    (fs().stockGone || []).forEach(g => { if (date ? g.date === date : sinceOk({ createdTs: g.ts, createdAt: g.date }, st.since)) counted[g.id] = 0; });
+    const sold = Object.values(counted).reduce((s, n) => s + n, 0);
     const total = Math.max(0, Math.round(+st.total || 0));
-    return { on: !!st.on && total > 0, total, date, since: st.since || '', show: 'units', other, sold, left: Math.max(0, total - sold) };
+    return { on: !!st.on && total > 0, total, date, since: st.since || '', show: 'units', counted, other: 0, sold, left: Math.max(0, total - sold) };
   };
   // היום הקרוב שפתוח להזמנות בטופס (ברירת מחדל לתאריך המלאי)
   F.nextOpenDate = () => A.nextOpenDay(fs());
@@ -140,7 +141,7 @@
       pay: { mode: f.pay.mode, pct: +f.pay.pct || 50, bit: f.pay.bit || s.phone || '', bitLink: A.safeUrl(f.pay.bitLink), paybox: A.safeUrl(f.pay.paybox), hours: +f.pay.hours || 24 },
       days: f.days, delivery: { on: !!f.delivery.on, fee: +f.delivery.fee || 0, freeAbove: +f.delivery.freeAbove || 0, note: f.delivery.note || '' },
       products, coupons, load: F.load(), feedback: F.feedbackConfig(),
-      stock: (() => { const k = F.stock(); return k.on ? Object.assign({ on: true, total: k.total, date: k.date, since: k.since, other: k.other, show: k.show, word: String(f.minItemsWord || '').trim().slice(0, 20) || 'יחידות' }, F.stockConfigTexts(f)) : { on: false }; })()
+      stock: (() => { const k = F.stock(); return k.on ? Object.assign({ on: true, total: k.total, date: k.date, since: k.since, other: 0, counted: k.counted, show: k.show, word: String(f.minItemsWord || '').trim().slice(0, 20) || 'יחידות' }, F.stockConfigTexts(f)) : { on: false }; })()
     };
   };
   // טופס המשוב (feedback.html) קורא את ההגדרות האלה מאותו טופס
@@ -167,8 +168,15 @@
       F.pubStatus = 'ok'; F.pubError = ''; F.lastPub = new Date();
     } catch (e) { console.warn(e); F.pubStatus = 'error'; F.pubError = e.message; }
     F.render();
-    if (F.pubStatus === 'ok') publishMoved();
+    if (F.pubStatus === 'ok') { publishMoved(); F.refreshLive(); }
     return F.pubStatus === 'ok';
+  };
+  // כמה נשאר בטופס עצמו (מה שהלקוחות רואות עכשיו) — כולל הזמנות שעוד לא נקלטו
+  F.liveLeft = null;
+  F.refreshLive = async () => {
+    const f = fs(); if (!f.enabled || !f.slug || !(f.stock && f.stock.on)) { F.liveLeft = null; return; }
+    try { const g = await rpc('form_get', { p_slug: f.slug }); F.liveLeft = g && g.stockLeft != null ? +g.stockLeft : null; } catch (e) { return; }
+    F.onLive && F.onLive();
   };
 
   /* ---------- טפסים ישנים (קישור שהוחלף) ----------
@@ -250,7 +258,8 @@
           // התאריך המקומי (ישראל) — בלי זה הזמנה שנשלחה אחרי חצות נרשמה ביום הקודם
           createdAt: row.created_at && !isNaN(new Date(row.created_at)) ? U.iso(new Date(row.created_at)) : U.today(), createdTs: row.created_at || '',
           payMode: p.payMode || 'none', payDue: +p.amountDue || 0, payClaim: claim,
-          formUnits: p.items.reduce((s, i) => s + (+i.qty || 0), 0) // כמה השרת סופר במלאי עבור ההזמנה הזו
+          formUnits: p.items.reduce((s, i) => s + (+i.qty || 0), 0), // כמה השרת סופר במלאי עבור ההזמנה הזו
+          formDate: p.date // התאריך המקורי (אם יוזז — השרת עדיין רואה את המקורי)
         };
         A.state.orders.push(o); added.push(o);
       });
@@ -380,7 +389,9 @@
   /* --- שאר הלשוניות --- */
   // כרטיס המלאי: הפעלה, כמות, איך להציג ללקוחות, ומצב נוכחי
   const stockBox = f => {
-    const k = F.stock(), st = f.stock, d = F.stockDefaults(f), pct = k.total ? Math.round(k.left / k.total * 100) : 0;
+    const k0 = F.stock(), k = Object.assign({}, k0), st = f.stock, d = F.stockDefaults(f);
+    if (k.on && F.liveLeft != null) { k.left = Math.min(F.liveLeft, k.total); k.sold = k.total - k.left; } // המספר מהטופס עצמו
+    const pct = k.total ? Math.round(k.left / k.total * 100) : 0;
     const t = F.stockTexts(f, k.left, k.total), low = k.total && k.left / k.total <= 0.2;
     const dayLbl = k.date ? `${U.dayName(k.date)} ${U.fmtDate(k.date)}` : '';
     const val = (key, def) => st[key] == null ? def : st[key];
@@ -408,6 +419,7 @@
       ${k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}">${dayLbl ? `<div class="small muted">📅 ל${U.esc(dayLbl)}</div>` : ''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? '🔥 ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>`
         : `<div class="prep" style="display:block;text-align:center"><b>${U.esc(t.outMsg)}</b></div>`}
       <div class="stock-sum"><div><b>${k.sold}</b><span>${k.date ? `כבר הוזמנו ל${U.esc(dayLbl)}` : 'כבר הוזמנו'}</span></div><div><b>${k.left}</b><span>נשארו</span></div><div><b>${k.total}</b><span>במלאי</span></div></div>
+      <div class="small muted" style="margin-top:6px;text-align:center">${F.liveLeft != null ? `✓ זה בדיוק מה שהלקוחות רואות בטופס עכשיו${k0.left > k.left ? ` — כולל הזמנות שעוד לא נקלטו לאפליקציה (${k0.left - k.left} ${U.esc(String(f.minItemsWord || '').trim() || 'יחידות')})` : ''}` : navigator.onLine ? 'בודקת מול הטופס…' : 'אין אינטרנט — מוצג החישוב במכשיר'}</div>
       <p class="small muted" style="margin:8px 0 6px">${k.date ? `נספרות <b>כל</b> ההזמנות ל${U.esc(dayLbl)} — גם כאלה שהגיעו לפני שהפעלת את הספירה` : `נספרות הזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}`}: מהטופס (גם כאלה שעוד לא נקלטו) והזמנות שהזנת ידנית. הזמנה שבוטלה או נמחקה — חוזרת למלאי; שינוי כמות בהזמנה — מתעדכן.</p>
       ${k.date ? '' : `<button class="btn sm ghost" data-act="stockReset">${A.icon('clock')}סבב חדש — להתחיל לספור מעכשיו</button>`}` : '<p class="small muted" style="margin:8px 0 0">למשל: 60 סופגניות לשישי — הלקוחות רואות כמה נשארו, וכשנגמר אי אפשר להזמין לאותו יום.</p>'}
     </div>`;
@@ -570,6 +582,11 @@
   /* --- תצוגה מקדימה: אותו דף שהלקוחות רואות, בתוך מסגרת טלפון. שום דבר לא נשלח. --- */
   async function openPreview() {
     const cfg = await F.buildConfig(); cfg.open = true;
+    // מלאי: בתצוגה — בדיוק המספר שהלקוחות רואות (מהשרת, אחרי פרסום); בלי אינטרנט — החישוב במכשיר
+    if (cfg.stock && cfg.stock.on) {
+      cfg.stockLeft = F.stock().left;
+      try { await F.publish(); const live = await rpc('form_get', { p_slug: fs().slug }); if (live && live.stockLeft != null) cfg.stockLeft = +live.stockLeft; } catch (e) { }
+    }
     const put = () => localStorage.setItem('ag-form-preview', JSON.stringify(cfg));
     try { put(); }
     catch (e1) { cfg.products.forEach(p => { if (String(p.img).startsWith('data:')) p.img = ''; }); try { put(); A.toast('התצוגה נפתחת בלי חלק מהתמונות (מגבלת זיכרון של הדפדפן)'); } catch (e2) { A.toast('לא הצלחתי לפתוח תצוגה מקדימה'); return; } }
@@ -625,6 +642,9 @@
       const setPath = (path, v) => { const ks = path.split('.'); let o = f; ks.slice(0, -1).forEach(k => o = o[k]); o[ks[ks.length - 1]] = v; };
       const saved = () => { A.save(); drawChecks(); };
       const drawStockBox = () => { const el = $('#fpStock'); if (el) el.innerHTML = stockBox(f); };
+      // המספר מהטופס עצמו מתעדכן ברקע (לא באמצע הקלדה בכרטיס)
+      F.onLive = () => { const el = $('#fpStock'), ae = document.activeElement; if (el && el.isConnected && !(ae && el.contains(ae) && /INPUT|SELECT/.test(ae.tagName))) drawStockBox(); };
+      F.refreshLive();
 
       main.oninput = e => { if (e.target.matches('[data-q]')) { ui.q = e.target.value; drawList(); } };
       main.onchange = e => {

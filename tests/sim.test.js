@@ -784,6 +784,10 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.strictEqual(p.total, 12);
     assert.deepStrictEqual(p.items.map(i => [i.name, i.qty]), [['מארז שש־בש (תות)', 4], ['סופגניה קלאסית', 4], ["מארז שש־בש (דולצ'ה)", 2], ["סופגניה דולצ'ה", 2]]);
     assert.strictEqual(A.dayPrep('2026-12-25').items.length, 0);
+    // תכנון ייצור: סה״כ לטווח (שני ימים יחד, בלי מבוטלות; עוגה נספרת כמוצר נפרד)
+    const r = A.prepOf(S.orders.filter(o => o.date >= '2026-12-11' && o.date <= '2026-12-18'));
+    assert.strictEqual(r.items.find(i => i.name === 'סופגניה קלאסית').qty, 14);
+    assert.strictEqual(r.total, 12 + 10 + 1);
     A.state = keep;
   });
   console.log(`\n${n} בדיקות עברו`);

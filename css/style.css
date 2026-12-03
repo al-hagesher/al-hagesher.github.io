@@ -750,6 +750,11 @@ html.locked { overflow: hidden; }
 .prep-h { font-weight: 700; color: var(--brown); display: inline-flex; align-items: center; gap: 5px; }
 .prep-i { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 99px; background: var(--paper, #fff); border: 1px solid var(--line-2); font-size: .9rem; }
 .prep-i b { font-size: 1.05rem; color: var(--brown); }
+.prep-big { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.prep-big .pb { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 12px 10px; border-radius: 14px; background: var(--sand-2); border: 1px solid var(--line); }
+.prep-big .pb b { font-family: var(--serif, inherit); font-size: 2rem; line-height: 1.1; color: var(--brown); }
+.prep-big .pb span { font-size: .92rem; line-height: 1.35; }
+@media print { .prep-card { break-inside: avoid; } .prep-big .pb { border: 1px solid #999; } }
 .lock-bio { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 22px; border-radius: 99px; border: 1px solid rgba(244, 232, 216, .55); background: rgba(244, 232, 216, .12); color: #f4e8d8; font: inherit; font-weight: 700; font-size: 1.02rem; cursor: pointer; margin-top: 4px; touch-action: manipulation; }
 .lock-bio:active { background: rgba(244, 232, 216, .26); }
 .lock-bio:focus-visible { outline: 3px solid #f4e8d8; outline-offset: 3px; }

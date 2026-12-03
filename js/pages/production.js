@@ -57,12 +57,15 @@
         <div class="card kpi"><div class="lbl">לקנות</div><div class="val">${toBuy.length}</div><div class="sub">מצרכים · כ־${U.money(pr.totalBuy, 0)}</div></div>
       </div>
       ${pr.orders.length ? `
+      ${(() => { const p = A.prepOf(pr.orders); return p.items.length ? `<div class="card section prep-card"><div class="card-h"><h3>${A.icon('box')}כמה להכין — סה״כ ${U.fmt(p.total)}</h3><span class="small muted">${U.fmtDate(view.from)}${view.to !== view.from ? '–' + U.fmtDate(view.to) : ''} · ${pr.orders.length} הזמנות</span></div>
+        <div class="prep-big">${p.items.map(i => `<div class="pb"><b>${U.fmt(i.qty)}</b><span>${U.esc(i.name)}</span></div>`).join('')}</div>
+        ${Object.keys(byDay).length > 1 ? `<div class="small muted" style="margin-top:10px">לפי ימים — ב"לו״ז מסירות" למטה</div>` : ''}</div>` : ''; })()}
       <div class="grid g2 section">
         <div class="card"><div class="card-h"><h3>${A.icon('flame')}מה לאפות</h3></div>
           <div class="table-wrap"><table><thead><tr><th>מתכון</th><th class="n">יחידות</th><th class="n">מנות מתכון</th><th class="n">עבודה</th></tr></thead><tbody>
           ${pr.rows.map(r => `<tr class="click" data-recipe="${r.recipe.id}"><td><b>${U.esc(r.recipe.name)}</b><div class="small muted">${r.orders} הזמנות</div></td><td class="n">${U.fmt(r.units)} <span class="small muted">${U.esc(r.recipe.yieldUnit || '')}</span></td>
             <td class="n"><b>${U.fmt(U.round(r.batches, 2))}</b>${Math.abs(r.batches - Math.round(r.batches)) > 0.01 ? `<div class="small muted">הכפלה ×${U.fmt(U.round(r.batches, 2))}</div>` : ''}</td><td class="n">${U.minutes(r.active)}</td></tr>`).join('')}
-          ${pr.other.map(x => `<tr><td>${U.esc(x.name)} <span class="badge muted">לא מקושר למתכון</span></td><td class="n">${U.fmt(x.qty)}</td><td></td><td></td></tr>`).join('')}
+          ${A.prepOf([{ items: pr.other }]).items.map(x => `<tr><td>${U.esc(x.name)} <span class="badge muted">לא מקושר למתכון</span></td><td class="n">${U.fmt(x.qty)}</td><td></td><td></td></tr>`).join('')}
           </tbody></table></div>
           <p class="small muted" style="margin-bottom:0">לחיצה על מתכון פותחת אותו — אפשר להכפיל שם לפי "מנות מתכון".</p></div>
         <div class="card"><div class="card-h"><h3>${A.icon('cart')}רשימת קניות</h3><span class="small muted">לפי המלאי שבמחסן</span></div>
@@ -80,7 +83,7 @@
           <div class="main"><div class="t">${t.sub ? 'הכנת רכיב: ' : ''}${U.esc(t.recipe.name)} ${t.batches > 1 ? `<span class="badge">×${t.batches}</span>` : ''} ${t.start < now ? '<span class="badge bad">היה צריך להתחיל</span>' : ''}</div>
           <div class="s">${t.sub ? 'עבור ' + U.esc(t.sub.name) + ' · ' : ''}מוכן עד ${fmtDT(t.ready)} · משך ${U.minutes(t.total)} (עבודה ${U.minutes(t.active)})${t.sub ? '' : ' · מסירה ' + fmtDT(t.due)}</div></div></div>`).join('')}</div>` : ''; })()}
       <div class="card"><div class="card-h"><h3>${A.icon('calendar')}לו״ז מסירות</h3></div>
-        ${Object.keys(byDay).map(d => `<div class="small muted" style="padding:8px 4px 0;font-weight:700">${U.relDay(d)} · ${U.dayName(d)} ${U.fmtDate(d)}</div>${byDay[d].map(A.orderRow).join('')}`).join('')}</div>`
+        ${Object.keys(byDay).map(d => `<div class="small muted" style="padding:8px 4px 0;font-weight:700">${U.relDay(d)} · ${U.dayName(d)} ${U.fmtDate(d)}</div>${A.prepHtml(d, byDay[d])}${byDay[d].map(A.orderRow).join('')}`).join('')}</div>`
         : `<div class="card empty"><h3>אין הזמנות פתוחות בטווח הזה</h3><p>בחרי טווח תאריכים אחר.</p></div>`}`;
 
       main.onchange = e => { const k = e.target.dataset.f; if (k) { view[k] = e.target.value; if (view.to < view.from) view.to = view.from; A.refresh(); } };

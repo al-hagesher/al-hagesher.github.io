@@ -21,10 +21,11 @@
     return o.createdAt ? `${U.dayName(o.createdAt)} ${U.fmtDate(o.createdAt)}` : '';
   };
   // כמה להכין ביום מסירה: כל ההזמנות של היום (חוץ מבוטלות), מכל מקור — מסוכם לפי מוצר (וטעם)
-  A.dayPrep = date => {
+  // סיכום לפי מוצר (וטעם) מרשימת הזמנות כלשהי — משמש גם בתכנון הייצור
+  A.prepOf = orders => {
     const map = new Map();
-    A.state.orders.forEach(o => {
-      if (o.date !== date || o.status === 'cancelled') return;
+    orders.forEach(o => {
+      if (o.status === 'cancelled') return;
       (o.items || []).forEach(i => {
         const name = String(i.name || '').trim() || 'ללא שם', q = +i.qty || 0; if (!q) return;
         map.set(name, (map.get(name) || 0) + q);
@@ -33,8 +34,9 @@
     const items = [...map].map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'he'));
     return { items, total: U.sum(items, i => i.qty) };
   };
-  A.prepHtml = date => {
-    const p = A.dayPrep(date); if (!p.items.length) return '';
+  A.dayPrep = date => A.prepOf(A.state.orders.filter(o => o.date === date));
+  A.prepHtml = (date, orders) => {
+    const p = orders ? A.prepOf(orders.filter(o => o.date === date)) : A.dayPrep(date); if (!p.items.length) return '';
     return `<div class="prep"><span class="prep-h">${A.icon('box', 'inl')}להכין${p.items.length > 1 ? ` · סה״כ <b>${U.fmt(p.total)}</b>` : ''}:</span>${p.items.map(i => `<span class="prep-i"><b>${U.fmt(i.qty)}</b> ${U.esc(i.name)}</span>`).join('')}</div>`;
   };
   A.orderRow = o => {

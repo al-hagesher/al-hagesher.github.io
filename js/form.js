@@ -59,6 +59,31 @@
     A.state.orders.forEach(o => { if (o.status !== 'cancelled' && o.date >= t) load[o.date] = (load[o.date] || 0) + 1; });
     return load;
   };
+  /* ---------- מלאי: מכירה עד גמר המלאי ----------
+     השרת סופר את היחידות בכל ההזמנות שנשלחו מהטופס מאז תחילת הסבב. האפליקציה מוסיפה תיקון (other):
+     + הזמנות שהזנת ידנית, − הזמנות מהטופס שבוטלו. כך הספירה נכונה בכל רגע, גם לפני שהזמנה נקלטה. */
+  const stockNames = () => F.items().filter(i => i.on && i.name).map(i => i.name);
+  const isStockItem = (i, names) => names.some(n => String(i.name || '').startsWith(n));
+  F.unitsOf = (o, names = stockNames()) => (o.items || []).reduce((s, i) => s + (isStockItem(i, names) ? (+i.qty || 0) : 0), 0);
+  const sinceOk = (o, since) => {
+    if (!since) return true;
+    if (o.createdTs && !isNaN(new Date(o.createdTs))) return new Date(o.createdTs) >= new Date(since);
+    return !o.createdAt || o.createdAt >= String(since).slice(0, 10); // הזמנה ישנה בלי שעה — לפי היום
+  };
+  const isFormOrder = o => String(o.id || '').startsWith('form-');
+  F.stock = () => {
+    const st = fs().stock || {}, names = stockNames();
+    let other = 0, sold = 0;
+    A.state.orders.forEach(o => {
+      if (!sinceOk(o, st.since)) return;
+      const u = F.unitsOf(o, names); if (!u) return;
+      if (o.status !== 'cancelled') sold += u;
+      if (isFormOrder(o)) { if (o.status === 'cancelled') other -= u; }
+      else if (o.status !== 'cancelled') other += u;
+    });
+    const total = Math.max(0, Math.round(+st.total || 0));
+    return { on: !!st.on && total > 0, total, since: st.since || '', show: ['units', 'percent', 'both'].includes(st.show) ? st.show : 'both', other, sold, left: Math.max(0, total - sold) };
+  };
   F.buildConfig = async () => {
     const f = fs(), s = A.state.settings, t = U.today();
     // כל המוצרים המוצגים (מתכונים + מוצרים ידניים), לפי הסדר שנקבע במסך הטופס
@@ -88,7 +113,8 @@
       onlyDates: (f.onlyDates || []).filter(d => d >= t).sort(), blocked: f.blocked.filter(d => d >= t),
       pay: { mode: f.pay.mode, pct: +f.pay.pct || 50, bit: f.pay.bit || s.phone || '', bitLink: A.safeUrl(f.pay.bitLink), paybox: A.safeUrl(f.pay.paybox), hours: +f.pay.hours || 24 },
       days: f.days, delivery: { on: !!f.delivery.on, fee: +f.delivery.fee || 0, freeAbove: +f.delivery.freeAbove || 0, note: f.delivery.note || '' },
-      products, coupons, load: F.load(), feedback: F.feedbackConfig()
+      products, coupons, load: F.load(), feedback: F.feedbackConfig(),
+      stock: (() => { const k = F.stock(); return k.on ? { on: true, total: k.total, since: k.since, other: k.other, show: k.show, word: String(f.minItemsWord || '').trim().slice(0, 20) || 'יחידות' } : { on: false }; })()
     };
   };
   // טופס המשוב (feedback.html) קורא את ההגדרות האלה מאותו טופס
@@ -325,9 +351,24 @@
   };
 
   /* --- שאר הלשוניות --- */
+  // כרטיס המלאי: הפעלה, כמות, איך להציג ללקוחות, ומצב נוכחי
+  const stockBox = f => {
+    const k = F.stock(), st = f.stock, pct = k.total ? Math.round(k.left / k.total * 100) : 0;
+    return `<div class="card section"><div class="card-h"><h3>${A.icon('box')}מכירה עד גמר המלאי</h3>${k.on ? `<span class="badge ${k.left ? 'ok' : 'bad'}">${k.left ? `נשארו ${k.left}` : 'אזל'}</span>` : ''}</div>
+      <label class="switch-row"><span class="switch"><input type="checkbox" data-p="stock.on" ${st.on ? 'checked' : ''}><i></i></span><b>${st.on ? 'פעיל — ההזמנות פתוחות עד שהמלאי נגמר' : 'כבוי'}</b></label>
+      ${st.on ? `<div class="form-grid c4" style="margin-top:12px">
+        <label class="field"><span>כמה יחידות במלאי</span><input type="number" min="1" max="5000" data-p="stock.total" data-num="1" value="${+st.total || 0}"><small>כל הסופגניות בכל ההזמנות (מארז של 6 = 6)</small></label>
+        <label class="field"><span>מה הלקוחות רואות</span><select data-p="stock.show">${A.opts([['both', 'יחידות ואחוזים'], ['units', 'רק כמה נשארו'], ['percent', 'רק אחוזים']], st.show || 'both')}</select></label>
+      </div>
+      <div class="stock-meter" style="margin:10px 0 4px"><div style="display:flex;justify-content:space-between;font-weight:700"><span>נמכרו ${k.sold} מתוך ${k.total}</span><span>נשארו ${k.left} (${pct}%)</span></div>
+        <div style="height:10px;border-radius:99px;background:var(--sand-2);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${100 - pct}%;background:var(--caramel)"></i></div></div>
+      <p class="small muted" style="margin:6px 0">נספרות כל ההזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}: מהטופס (גם כאלה שעוד לא נקלטו) וגם הזמנות שהזנת ידנית. הזמנה שבוטלה — חוזרת למלאי. כשהמלאי נגמר הטופס מציג "אזל" ולא מקבל הזמנות.</p>
+      <button class="btn sm ghost" data-act="stockReset">${A.icon('clock')}סבב חדש — להתחיל לספור מעכשיו</button>` : '<p class="small muted" style="margin:8px 0 0">למשל: 60 סופגניות — הלקוחות רואות כמה נשארו, וכשנגמר ההזמנות נסגרות לבד.</p>'}
+    </div>`;
+  };
   const daysHtml = () => {
     const f = fs();
-    return `<div class="card"><div class="card-h"><h3>${A.icon('calendar')}ימים ושעות איסוף</h3></div>
+    return `${stockBox(f)}<div class="card"><div class="card-h"><h3>${A.icon('calendar')}ימים ושעות איסוף</h3></div>
       ${U.DAYS.map((d, i) => { const dd = f.days[i]; return `<div class="day-row">
         <label class="row" style="gap:8px;width:92px;flex:none"><input type="checkbox" data-p="days.${i}.on" ${dd.on ? 'checked' : ''}><b>${d}</b></label>
         <input type="time" data-p="days.${i}.from" value="${dd.from}" ${dd.on ? '' : 'disabled'} aria-label="משעה"><span class="muted">עד</span>
@@ -555,6 +596,9 @@
         if (el.type === 'number' && el.min !== '' && v < +el.min) { v = +el.min; el.value = v; }
         if (el.type === 'number' && el.max !== '' && v > +el.max) { v = +el.max; el.value = v; }
         setPath(el.dataset.p, v);
+        // הפעלת המלאי בפעם הראשונה — הספירה מתחילה מעכשיו
+        if (el.dataset.p === 'stock.on' && v && !f.stock.since) f.stock.since = new Date().toISOString();
+        if (el.dataset.p === 'stock.total') drawTab();
         if (el.dataset.p === 'open') { A.commit(v ? 'הטופס נפתח להזמנות' : 'הטופס נסגר להזמנות'); return; }
         saved();
         if (el.type === 'checkbox' || el.tagName === 'SELECT' || ['cutoffTime', 'leadDays', 'minItems', 'minOrder', 'minItemsWord'].includes(el.dataset.p)) drawTab();
@@ -598,6 +642,10 @@
         if (act === 'copy') A.copy(link);
         if (act === 'preview') { b.disabled = true; try { await openPreview(); } finally { b.disabled = false; } }
         if (act === 'publish') { const ok = await F.publish(true); A.toast(ok ? 'הטופס עודכן' : 'הפרסום נכשל — בדקי אינטרנט'); }
+        if (act === 'stockReset') {
+          if (!await A.confirm('להתחיל סבב חדש? הספירה תתחיל מאפס מעכשיו — הזמנות קודמות כבר לא נספרות במלאי (הן נשארות ברשימת ההזמנות).', 'סבב חדש', false)) return;
+          f.stock.since = new Date().toISOString(); saved(); drawTab(); A.toast('הספירה התחילה מחדש'); return;
+        }
         if (act === 'openDate') {
           const v = $('#openDate').value; if (!v) { A.toast('בחרי תאריך'); return; }
           f.onlyDates = (f.onlyDates || []).filter(x => x >= U.today());

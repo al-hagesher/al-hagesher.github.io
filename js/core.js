@@ -130,6 +130,8 @@
     leadDays: 2, maxDaysAhead: 30, capacity: 0, slotMinutes: 30, minOrder: 0, minItems: 0, minItemsWord: '', minEither: false, cutoffTime: '', daysNote: '', onlyDates: [], blocked: [], oldForms: [],
     days: { 0: { on: false, from: '09:00', to: '18:00' }, 1: { on: false, from: '09:00', to: '18:00' }, 2: { on: false, from: '09:00', to: '18:00' }, 3: { on: false, from: '09:00', to: '18:00' }, 4: { on: true, from: '10:00', to: '19:00' }, 5: { on: true, from: '08:00', to: '13:00' }, 6: { on: false, from: '20:00', to: '22:00' } },
     delivery: { on: false, fee: 20, freeAbove: 0, note: '' },
+    // מכירה עד גמר המלאי: total יחידות; since — ממתי סופרים (תחילת הסבב); show — units / percent / both
+    stock: { on: false, total: 60, since: '', show: 'both' },
     pay: { mode: 'deposit', pct: 50, bit: '', bitLink: '', paybox: '', hours: 24 },
     products: {}, customProducts: [], order: [], catOrder: [],
     feedback: A.feedbackDefaults()
@@ -241,6 +243,7 @@
     s.form.days = Object.assign(fd.days, (s.form && s.form.days) || {});
     s.form.delivery = Object.assign(A.formDefaults().delivery, s.form.delivery || {});
     s.form.pay = Object.assign(A.formDefaults().pay, s.form.pay || {});
+    s.form.stock = Object.assign(A.formDefaults().stock, s.form.stock && typeof s.form.stock === 'object' ? s.form.stock : {});
     if (!Array.isArray(s.form.blocked)) s.form.blocked = [];
     if (!s.form.products || typeof s.form.products !== 'object') s.form.products = {};
     if (!Array.isArray(s.form.customProducts)) s.form.customProducts = [];

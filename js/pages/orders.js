@@ -20,6 +20,23 @@
     }
     return o.createdAt ? `${U.dayName(o.createdAt)} ${U.fmtDate(o.createdAt)}` : '';
   };
+  // כמה להכין ביום מסירה: כל ההזמנות של היום (חוץ מבוטלות), מכל מקור — מסוכם לפי מוצר (וטעם)
+  A.dayPrep = date => {
+    const map = new Map();
+    A.state.orders.forEach(o => {
+      if (o.date !== date || o.status === 'cancelled') return;
+      (o.items || []).forEach(i => {
+        const name = String(i.name || '').trim() || 'ללא שם', q = +i.qty || 0; if (!q) return;
+        map.set(name, (map.get(name) || 0) + q);
+      });
+    });
+    const items = [...map].map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'he'));
+    return { items, total: U.sum(items, i => i.qty) };
+  };
+  A.prepHtml = date => {
+    const p = A.dayPrep(date); if (!p.items.length) return '';
+    return `<div class="prep"><span class="prep-h">${A.icon('box', 'inl')}להכין${p.items.length > 1 ? ` · סה״כ <b>${U.fmt(p.total)}</b>` : ''}:</span>${p.items.map(i => `<span class="prep-i"><b>${U.fmt(i.qty)}</b> ${U.esc(i.name)}</span>`).join('')}</div>`;
+  };
   A.orderRow = o => {
     const t = C.orderTotals(o);
     return `<div class="list-item click" data-order="${o.id}">${dateBox(o.date)}
@@ -63,7 +80,7 @@
         const groups = U.groupBy(list, o => o.date);
         main.innerHTML = head + `
         <div class="seg section scroll" style="display:flex">${[['upcoming', 'פתוחות'], ['today', `היום (${counts.today})`], ['week', 'השבוע'], ['unpaid', `לא שולמו (${counts.unpaid})`], ['done', 'נמסרו'], ['cancelled', 'בוטלו'], ['all', 'הכל']].map(([v, l]) => `<button data-filter="${v}" class="${view.filter === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <div class="card">${list.length ? Object.keys(groups).map(d => `<div class="small muted" style="padding:10px 4px 2px;font-weight:700">${U.relDay(d)} · ${U.dayName(d)} ${U.fmtDate(d)} · ${groups[d].length} הזמנות · ${U.money(U.sum(groups[d].filter(o => o.status !== 'cancelled'), o => C.orderTotals(o).total))}</div>${groups[d].map(A.orderRow).join('')}`).join('')
+        <div class="card">${list.length ? Object.keys(groups).map(d => `<div class="small muted" style="padding:10px 4px 2px;font-weight:700">${U.relDay(d)} · ${U.dayName(d)} ${U.fmtDate(d)} · ${groups[d].length} הזמנות · ${U.money(U.sum(groups[d].filter(o => o.status !== 'cancelled'), o => C.orderTotals(o).total))}</div>${view.filter !== 'cancelled' ? A.prepHtml(d) : ''}${groups[d].map(A.orderRow).join('')}`).join('')
             : `<div class="empty"><h3>אין הזמנות כאן</h3><p>${A.state.orders.length ? 'נסי מסנן אחר' : 'כשתיכנס הזמנה, היא תופיע כאן.'}</p><button class="btn" data-act="new">${A.icon('plus')}הזמנה חדשה</button></div>`}</div>`;
       }
       main.oninput = e => { if (e.target.dataset.f === 'q') { view.q = e.target.value.trim(); const p = e.target.selectionStart; A.refresh(); const i = main.querySelector('[data-f=q]'); i.focus(); i.setSelectionRange(p, p); } };
@@ -104,7 +121,7 @@
       <div class="card-h"><button class="icon-btn" data-mon="-1" aria-label="חודש קודם">${A.icon('right')}</button><h3>${U.MONTHS[m]} ${y}</h3><button class="icon-btn" data-mon="1" aria-label="חודש הבא">${A.icon('left')}</button>
       <span class="spacer"></span><span class="muted small">${monthOrders.length} הזמנות · ${U.money(U.sum(monthOrders, o => C.orderTotals(o).total), 0)}</span></div>
       <div class="cal">${U.DAYS.map(d => `<div class="dh">${d}</div>`).join('')}${cells}</div></div>
-      ${view.day ? `<div class="card"><div class="card-h"><h3>${U.dayName(view.day)} ${U.fmtDate(view.day)}</h3><button class="btn sm" data-act="new">${A.icon('plus')}הזמנה ליום הזה</button></div>${dayList.map(A.orderRow).join('') || '<p class="muted">אין הזמנות ביום הזה.</p>'}</div>` : '<p class="muted small">לחצי על יום כדי לראות את ההזמנות שלו.</p>'}`;
+      ${view.day ? `<div class="card"><div class="card-h"><h3>${U.dayName(view.day)} ${U.fmtDate(view.day)}</h3><button class="btn sm" data-act="new">${A.icon('plus')}הזמנה ליום הזה</button></div>${A.prepHtml(view.day)}${dayList.map(A.orderRow).join('') || '<p class="muted">אין הזמנות ביום הזה.</p>'}</div>` : '<p class="muted small">לחצי על יום כדי לראות את ההזמנות שלו.</p>'}`;
   }
 
   A.ordersFilter = f => { view.mode = 'list'; view.filter = f; };

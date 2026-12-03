@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ctx = { console, Intl, TextEncoder, TextDecoder, crypto: globalThis.crypto, btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary') };
 ctx.window = ctx; vm.createContext(ctx);
-['js/core.js', 'js/secure.js', 'js/seed.js', 'js/library.js', 'js/sync.js', 'js/pages/production.js', 'tests/demo-fixture.js', 'js/video-plan.js', 'js/video-analyze.js', 'js/video-voice.js', 'js/music.js', 'js/receipts.js', 'js/pages/feedback.js', 'js/pages/video.js', 'js/pages/assistant.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
+['js/core.js', 'js/secure.js', 'js/seed.js', 'js/library.js', 'js/sync.js', 'js/pages/production.js', 'tests/demo-fixture.js', 'js/video-plan.js', 'js/video-analyze.js', 'js/video-voice.js', 'js/music.js', 'js/receipts.js', 'js/pages/feedback.js', 'js/pages/video.js', 'js/pages/assistant.js', 'js/form.js', 'js/pages/orders.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f }));
 const A = ctx.App, U = A.util, C = A.calc;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 const near = (a, b, eps = 0.01, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} expected ${b}, got ${a}`);
@@ -746,6 +746,40 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.ok(await throwsWrong(X.unlockLocal(local3, '246802')));
     await X.unlockLocal(local3, '583920'); assert.deepStrictEqual(await X.open(local3), { x: 3 }); assert.ok(X.hasBio());
     X.clearBio(); assert.ok(!X.hasBio() && !(await X.sealLocal('{}')).bio);
+  });
+  await at('מלאי עד גמר + כמה להכין בכל יום', async () => {
+    const S = A.normalize(null); const keep = A.state; A.state = S;
+    A.safeUrl = A.safeUrl || (s => /^https:\/\//.test(String(s || '')) ? s : ''); // (מוגדר ב־ui.js, שלא נטען בבדיקות)
+    S.form.enabled = true;
+    S.form.customProducts = [
+      { id: 'cls', name: 'סופגניה קלאסית', price: 8, on: true, options: [] },
+      { id: 'dul', name: "סופגניה דולצ'ה", price: 8, on: true, options: [] },
+      { id: 'box', name: 'מארז שש־בש', price: 36, on: true, options: ['תות', "דולצ'ה"], pack: 6 }
+    ];
+    S.form.stock = { on: true, total: 60, since: '2026-12-03T10:00:00.000Z', show: 'both' };
+    const mk = (id, date, items, extra = {}) => Object.assign({ id, date, status: 'new', createdTs: '2026-12-03T12:00:00.000Z', items }, extra);
+    S.orders = [
+      mk('form-1', '2026-12-11', [{ name: 'סופגניה קלאסית', qty: 4 }, { name: "סופגניה דולצ'ה", qty: 2 }]),
+      mk('form-2', '2026-12-11', [{ name: 'מארז שש־בש (תות)', qty: 4 }, { name: "מארז שש־בש (דולצ'ה)", qty: 2 }]),
+      mk('form-3', '2026-12-11', [{ name: 'סופגניה קלאסית', qty: 5 }], { status: 'cancelled' }),                 // בוטלה — חוזרת למלאי
+      mk('man-1', '2026-12-18', [{ name: 'סופגניה קלאסית', qty: 10 }, { name: 'עוגת גבינה', qty: 1 }], { createdTs: '' , createdAt: '2026-12-03' }), // ידנית; עוגה לא נספרת
+      mk('form-0', '2026-12-04', [{ name: 'סופגניה קלאסית', qty: 7 }], { createdTs: '2026-12-01T09:00:00.000Z' })  // לפני תחילת הסבב — לא נספרת
+    ];
+    const k = A.form.stock();
+    assert.strictEqual(k.sold, 6 + 6 + 10, 'נמכרו: 2 הזמנות טופס + ידנית (בלי עוגה, בלי מבוטלת, בלי ישנה)');
+    assert.strictEqual(k.left, 60 - 22);
+    // התיקון שנשלח לשרת: + ידניות (10) − מבוטלות מהטופס (5). השרת סופר בעצמו את כל הזמנות הטופס מאז הסבב (6+6+5)
+    assert.strictEqual(k.other, 10 - 5);
+    assert.strictEqual((6 + 6 + 5) + k.other, k.sold, 'השרת והאפליקציה מגיעים לאותו מספר');
+    const cfg = await A.form.buildConfig();
+    assert.ok(cfg.stock.on && cfg.stock.total === 60 && cfg.stock.other === 5 && cfg.stock.since === S.form.stock.since);
+    S.form.stock.on = false; assert.deepStrictEqual((await A.form.buildConfig()).stock, { on: false });
+    // כמה להכין ב־11.12: בלי המבוטלת, לפי מוצר וטעם
+    const p = A.dayPrep('2026-12-11');
+    assert.strictEqual(p.total, 12);
+    assert.deepStrictEqual(p.items.map(i => [i.name, i.qty]), [['מארז שש־בש (תות)', 4], ['סופגניה קלאסית', 4], ["מארז שש־בש (דולצ'ה)", 2], ["סופגניה דולצ'ה", 2]]);
+    assert.strictEqual(A.dayPrep('2026-12-25').items.length, 0);
+    A.state = keep;
   });
   console.log(`\n${n} בדיקות עברו`);
 })().catch(e => { console.error(e); process.exit(1); });

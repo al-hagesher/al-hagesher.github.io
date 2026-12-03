@@ -106,6 +106,24 @@
     ].filter(Boolean).join(' · ');
     box.innerHTML = `<div class="gift"><span class="e">🎁</span><div><b>${c.type === 'percent' ? Math.min(val, 100) + '%' : money(val)} הנחה מחכה לך</b><span>קוד <span class="cptag">${esc(c.code)}</span> יופעל אוטומטית בסיכום ההזמנה${terms ? ' · ' + terms : ''}</span></div></div>`;
   }
+  // ---------- מלאי: מכירה עד גמר המלאי (השרת סופר ומחזיר stockLeft; גם בודק שוב בשליחה) ----------
+  const stockOn = () => !!(cfg.stock && cfg.stock.on && +cfg.stock.total > 0);
+  const stockTotal = () => Math.round(+cfg.stock.total);
+  const stockLeft = () => cfg.stockLeft == null ? stockTotal() : Math.max(0, Math.round(+cfg.stockLeft));
+  const stockWord = () => String((cfg.stock && cfg.stock.word) || cfg.minItemsWord || '').trim() || 'יחידות';
+  function drawStock() {
+    const box = $('#stock'); if (!box || !stockOn()) return;
+    const left = stockLeft(), total = stockTotal(), pct = Math.round(left / total * 100), show = cfg.stock.show || 'both';
+    if (!left) { box.innerHTML = `<div class="stockbar out"><b>המלאי אזל 🤎</b><span>תודה לכל מי שהזמינה! ההזמנות נסגרו.</span></div>`; return; }
+    const txt = show === 'percent' ? `נשארו ${pct}% מהמלאי` : show === 'units' ? `נשארו ${left} ${stockWord()}` : `נשארו ${left} מתוך ${total} ${stockWord()} · ${pct}%`;
+    box.innerHTML = `<div class="stockbar ${pct <= 20 ? 'low' : ''}" role="status"><div class="st-top"><b>${pct <= 20 ? '🔥 ' : ''}${esc(txt)}</b><span>${pct <= 20 ? 'ממהרות — כמעט נגמר!' : 'הזמנות עד גמר המלאי'}</span></div><div class="st-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+  }
+  // עדכון "כמה נשאר" מהשרת (כל דקה, ואחרי שליחה שנדחתה בגלל מלאי)
+  async function refreshStock() {
+    if (preview || !stockOn()) return;
+    try { const n = await rpc('form_get', { p_slug: slug }); if (n && n.stock) { cfg.stock = n.stock; cfg.stockLeft = n.stockLeft; } } catch (e) { return; }
+    drawStock(); drawBar();
+  }
   const discount = () => { const c = coupon(); return c && c.ok ? c.discount : 0; };
   const total = () => Math.max(subtotal() + fee() - discount(), 0);
   const pay = () => cfg.pay || { mode: 'none' };
@@ -156,6 +174,7 @@
     const head = `${preview ? '<div class="preview-banner">תצוגה מקדימה — הזמנות לא נשלחות מכאן</div>' : ''}<div class="hero"><h1>${esc(cfg.title)}</h1>`;
     if (!cfg.open && !preview) return emptyPage(`${head}</div><div class="empty">${esc(cfg.closedMsg || 'ההזמנות סגורות כרגע')}</div>`);
     if (!cfg.products.length) return emptyPage(`${head}</div><div class="empty">התפריט מתעדכן — חזרי בקרוב 🤎</div>`);
+    if (stockOn() && !stockLeft() && !preview) return emptyPage(`${head}</div><div class="empty"><b>המלאי אזל 🤎</b><br>תודה לכל מי שהזמינה! ההזמנות נסגרו.</div>`);
     // הזמנה שמולאה ושולמה (או לא) אבל לא נשלחה סופית — חוזרים אליה עם כפתור השליחה
     const pend = !preview && store.get(PENDING());
     if (pend && pend.res && pend.order && Date.now() - (+pend.at || 0) < 6 * 864e5) return done(pend.order, pend.res, pend.snap, true);
@@ -238,7 +257,7 @@
     const fld = (id, k, label, extra) => `<label class="fld"><span>${label}</span><input id="${id}" data-f="${k}" value="${esc(st[k])}" ${extra || ''}><small class="ferr" id="e_${id}"></small></label>`;
     app.innerHTML = `
       ${preview ? '<div class="preview-banner">תצוגה מקדימה — הזמנות לא נשלחות מכאן</div>' : ''}
-      <div class="hero"><h1>${esc(cfg.title)}</h1>${cfg.intro ? `<p class="intro">${esc(cfg.intro)}</p>` : ''}${String(cfg.daysNote || '').trim() ? `<div class="daysnote"><span aria-hidden="true">📅</span><span>${esc(String(cfg.daysNote).trim().slice(0, 300))}</span></div>` : ''}<div class="pills">${pills.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div><div id="gift" aria-live="polite"></div></div>
+      <div class="hero"><h1>${esc(cfg.title)}</h1>${cfg.intro ? `<p class="intro">${esc(cfg.intro)}</p>` : ''}${String(cfg.daysNote || '').trim() ? `<div class="daysnote"><span aria-hidden="true">📅</span><span>${esc(String(cfg.daysNote).trim().slice(0, 300))}</span></div>` : ''}<div class="pills">${pills.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div><div id="stock"></div><div id="gift" aria-live="polite"></div></div>
       <section id="s-menu"><h2><span class="n">1</span>מה תרצי להזמין?</h2>
         ${cats.length > 1 ? `<nav class="cats" id="cats" aria-label="קטגוריות">${cats.map((c, i) => `<button type="button" data-cat="${i}" class="${i ? '' : 'on'}">${esc(c || 'עוד')}</button>`).join('')}</nav>` : ''}
         ${cats.map((c, i) => `<div class="catsec" id="cat-${i}" data-ci="${i}">${cats.length > 1 ? `<h3 class="cat">${esc(c || 'עוד')}</h3>` : ''}<div class="card">${cfg.products.filter(p => (p.cat || '') === c).map(prodHtml).join('')}</div></div>`).join('')}
@@ -264,7 +283,8 @@
       <div class="toast" id="toast" role="status"></div>
       <dialog class="sheet" id="cartDlg" aria-label="הסל שלי"><div class="sh-head"><h3>הסל שלי</h3><button type="button" class="x" data-shclose aria-label="סגירה">✕</button></div><div class="sh-body" id="cartBody"></div><div id="cartMsg"></div><div class="sh-foot"><button type="button" class="btn ghost" data-shclose>עוד מוצרים</button><button type="button" class="btn" data-cartgo>המשך</button></div></dialog>
       <dialog class="zoom" id="imgDlg"><img alt=""><p></p></dialog>`);
-    drawWhen(); drawHow(); drawSum(); drawBar(); drawGift(); spy();
+    drawWhen(); drawHow(); drawSum(); drawBar(); drawGift(); drawStock(); spy();
+    if (stockOn() && !preview) setInterval(() => { if (document.visibilityState === 'visible' && !sending) refreshStock(); }, 60000);
     if (count()) toast('שמרתי לך את מה שבחרת 🤎');
   }
   // הדגשת הקטגוריה שנמצאת עכשיו על המסך
@@ -307,6 +327,7 @@
   function nextStep() {
     const n = count();
     if (!n) return { label: 'בחירת מוצרים', go: '#s-menu' };
+    if (stockOn() && n > stockLeft()) return stockLeft() ? { label: `נשארו רק ${stockLeft()} — להקטין כמות`, go: '#s-menu', msg: `נשארו רק ${stockLeft()} ${stockWord()} במלאי — נא להוריד ${n - stockLeft()}` } : { label: 'המלאי אזל', go: '#stock', msg: 'המלאי אזל 🤎' };
     // מארז שלא הושלם (למשל נבחרו 4 מתוך 6)
     const openPack = cfg.products.find(p => packOf(p) && qtyOf(p) % packOf(p));
     if (openPack) { const left = packOf(openPack) - qtyOf(openPack) % packOf(openPack), miss = left === 1 ? 'חסרה עוד אחת' : `חסרות עוד ${left}`;
@@ -350,6 +371,7 @@
   const redraw = () => { drawSum(); drawBar(); drawGift(); if ($('#cartDlg') && $('#cartDlg').open) drawCart(); saveDraft(); };
   function setQty(id, o, d) {
     const p = prodOf(id); if (!p) return; const k = key(id, o), max = maxOf(p), cur = cart[k] || 0, pk = packOf(p);
+    if (d > 0 && stockOn() && count() >= stockLeft()) return toast(stockLeft() ? `נשארו רק ${stockLeft()} ${stockWord()} במלאי` : 'המלאי אזל 🤎');
     if (d > 0 && pk && qtyOf(p) >= max * pk) return toast(`אפשר להזמין עד ${max} מארזים`);
     if (d > 0 && !pk && cur >= max) return toast(`אפשר להזמין עד ${max} מ${p.name}`);
     const q = Math.max(cur + d, 0); if (q) cart[k] = q; else delete cart[k];
@@ -442,6 +464,7 @@
       return done(order, res, snap);
     }
     const msg = res && res.msg ? res.msg : 'משהו השתבש. נסי שוב';
+    if (/^נשארו רק|^המלאי אזל/.test(msg)) { await refreshStock(); drawBar(); banner(msg); toast(msg); return; }
     if (/^קוד ההנחה/.test(msg)) { st.coupon = ''; cpErr = msg; cpOpen = false; redraw(); toast(msg); $('#sum').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (/מלא|זמין להזמנה|סגור|אין איסוף/.test(msg)) { try { const n = await rpc('form_get', { p_slug: slug }); if (n) { cfg.load = n.load; cfg.blocked = n.blocked; cfg.days = n.days || cfg.days; cfg.capacity = n.capacity; } } catch (e) { } st.date = ''; st.time = ''; drawWhen(); redraw(); toast(msg); go({ go: '#s-when', pulse: '#dates' }); return; }
     drawBar(); banner(msg);

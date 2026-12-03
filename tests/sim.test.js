@@ -773,11 +773,18 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.strictEqual((6 + 6 + 5) + k.other, k.sold, 'השרת והאפליקציה מגיעים לאותו מספר');
     const cfg = await A.form.buildConfig();
     assert.ok(cfg.stock.on && cfg.stock.total === 60 && cfg.stock.other === 5 && cfg.stock.since === S.form.stock.since);
-    assert.strictEqual(cfg.stock.text, 'נשארו {n} יחידות', 'ברירת מחדל');
-    S.form.stock.text = 'רק {n} סופגניות נשארו! ({p}%)'; S.form.stock.outMsg = 'נגמר! תודה 🤎';
+    assert.strictEqual(cfg.stock.text, 'נשארו {n} סופגניות', 'ברירת מחדל');
+    S.form.stock.before = 'רק'; S.form.stock.after = 'סופגניות נשארו! 🍩'; S.form.stock.outMsg = 'נגמר! תודה 🤎';
     const c2 = await A.form.buildConfig();
-    assert.strictEqual(c2.stock.text, 'רק {n} סופגניות נשארו! ({p}%)'); assert.strictEqual(c2.stock.outMsg, 'נגמר! תודה 🤎');
-    assert.strictEqual(A.form.stockFill(c2.stock.text, 15, 60), 'רק 15 סופגניות נשארו! (25%)');
+    assert.strictEqual(c2.stock.text, 'רק {n} סופגניות נשארו! 🍩'); assert.strictEqual(c2.stock.outMsg, 'נגמר! תודה 🤎');
+    assert.strictEqual(A.form.stockFill(c2.stock.text, 15, 60), 'רק 15 סופגניות נשארו! 🍩');
+    // מלאי לתאריך מסוים: רק הזמנות ל־11.12 נספרות (ידנית ל־18.12 — לא)
+    S.form.stock.date = '2026-12-11';
+    const kd = A.form.stock();
+    assert.strictEqual(kd.date, '2026-12-11'); assert.strictEqual(kd.sold, 12, 'רק 11.12, בלי מבוטלת');
+    assert.strictEqual(kd.other, -5, 'הזמנת טופס מבוטלת ל־11.12 חוזרת למלאי; הידנית ל־18.12 לא נספרת');
+    assert.strictEqual((await A.form.buildConfig()).stock.date, '2026-12-11');
+    S.form.stock.date = '';
     S.form.stock.on = false; assert.deepStrictEqual((await A.form.buildConfig()).stock, { on: false });
     // כמה להכין ב־11.12: בלי המבוטלת, לפי מוצר וטעם
     const p = A.dayPrep('2026-12-11');

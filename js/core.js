@@ -125,7 +125,7 @@
   /* ---------- טופס הזמנות ללקוחות ---------- */
   A.formDefaults = () => ({
     enabled: false, slug: '', key: '', open: true,
-    title: 'הזמנה מעל הגשר', intro: 'מאפים ומתוקים בעבודת יד, באהבה. בחרי מה תרצי ומתי — ואחזור אלייך לאישור.',
+    title: 'הזמנה מעל הגשר', intro: 'מאפים ומתוקים בעבודת יד, באהבה. בוחרים מה ומתי — ואחזור עם אישור.',
     closedMsg: 'ההזמנות סגורות כרגע. נפתח בקרוב!', pickupAddress: '', payInfo: 'תשלום בביט / פייבוקס / מזומן באיסוף', terms: '',
     leadDays: 2, maxDaysAhead: 30, capacity: 0, slotMinutes: 30, minOrder: 0, minItems: 0, minItemsWord: '', minEither: false, cutoffTime: '', daysNote: '', onlyDates: [], blocked: [], oldForms: [],
     days: { 0: { on: false, from: '09:00', to: '18:00' }, 1: { on: false, from: '09:00', to: '18:00' }, 2: { on: false, from: '09:00', to: '18:00' }, 3: { on: false, from: '09:00', to: '18:00' }, 4: { on: true, from: '10:00', to: '19:00' }, 5: { on: true, from: '08:00', to: '13:00' }, 6: { on: false, from: '20:00', to: '22:00' } },

@@ -84,6 +84,15 @@
     const total = Math.max(0, Math.round(+st.total || 0));
     return { on: !!st.on && total > 0, total, since: st.since || '', show: ['units', 'percent', 'both'].includes(st.show) ? st.show : 'both', other, sold, left: Math.max(0, total - sold) };
   };
+  // טקסטים של הספירה לאחור: מה שנכתב בהגדרות, או ברירת מחדל ({n} = כמה נשארו, {p} = אחוז)
+  F.stockDefaults = f => {
+    const w = String(f.minItemsWord || '').trim() || 'יחידות';
+    return { text: f.stock && f.stock.show === 'percent' ? 'נשארו {p}% מהמלאי' : `נשארו {n} ${w}`, sub: 'הזמנות עד גמר המלאי', lowText: 'כמעט נגמר!', outMsg: 'המלאי אזל 🤎 תודה רבה! ההזמנות נסגרו.' };
+  };
+  const clip = (s, n) => String(s || '').trim().slice(0, n);
+  F.stockConfigTexts = f => { const st = f.stock || {}, d = F.stockDefaults(f); return { text: clip(st.text, 120) || d.text, sub: clip(st.sub, 120) || d.sub, lowText: clip(st.lowText, 120) || d.lowText, outMsg: clip(st.outMsg, 160) || d.outMsg }; };
+  F.stockFill = (s, left, total) => String(s).replace(/\{n\}/g, left).replace(/\{p\}/g, total ? Math.round(left / total * 100) : 0);
+  F.stockTexts = (f, left, total) => { const t = F.stockConfigTexts(f); return { text: F.stockFill(t.text, left, total), sub: F.stockFill(t.sub, left, total), lowText: F.stockFill(t.lowText, left, total), outMsg: t.outMsg }; };
   F.buildConfig = async () => {
     const f = fs(), s = A.state.settings, t = U.today();
     // כל המוצרים המוצגים (מתכונים + מוצרים ידניים), לפי הסדר שנקבע במסך הטופס
@@ -114,7 +123,7 @@
       pay: { mode: f.pay.mode, pct: +f.pay.pct || 50, bit: f.pay.bit || s.phone || '', bitLink: A.safeUrl(f.pay.bitLink), paybox: A.safeUrl(f.pay.paybox), hours: +f.pay.hours || 24 },
       days: f.days, delivery: { on: !!f.delivery.on, fee: +f.delivery.fee || 0, freeAbove: +f.delivery.freeAbove || 0, note: f.delivery.note || '' },
       products, coupons, load: F.load(), feedback: F.feedbackConfig(),
-      stock: (() => { const k = F.stock(); return k.on ? { on: true, total: k.total, since: k.since, other: k.other, show: k.show, word: String(f.minItemsWord || '').trim().slice(0, 20) || 'יחידות' } : { on: false }; })()
+      stock: (() => { const k = F.stock(); return k.on ? Object.assign({ on: true, total: k.total, since: k.since, other: k.other, show: k.show, word: String(f.minItemsWord || '').trim().slice(0, 20) || 'יחידות' }, F.stockConfigTexts(f)) : { on: false }; })()
     };
   };
   // טופס המשוב (feedback.html) קורא את ההגדרות האלה מאותו טופס
@@ -358,8 +367,15 @@
       <label class="switch-row"><span class="switch"><input type="checkbox" data-p="stock.on" ${st.on ? 'checked' : ''}><i></i></span><b>${st.on ? 'פעיל — ההזמנות פתוחות עד שהמלאי נגמר' : 'כבוי'}</b></label>
       ${st.on ? `<div class="form-grid c4" style="margin-top:12px">
         <label class="field"><span>כמה יחידות במלאי</span><input type="number" min="1" max="5000" data-p="stock.total" data-num="1" value="${+st.total || 0}"><small>כל הסופגניות בכל ההזמנות (מארז של 6 = 6)</small></label>
-        <label class="field"><span>מה הלקוחות רואות</span><select data-p="stock.show">${A.opts([['units', 'כמה נשארו (למשל: נשארו 13 סופגניות)'], ['percent', 'אחוזים (למשל: נשארו 22% מהמלאי)']], st.show === 'percent' ? 'percent' : 'units')}</select></label>
       </div>
+      <div class="form-grid" style="margin-top:4px">
+        <label class="field"><span>מה כתוב בספירה לאחור</span><input data-p="stock.text" maxlength="120" value="${U.esc(st.text || '')}" placeholder="${U.esc(F.stockDefaults(f).text)}"><small><b>{n}</b> = כמה נשארו · <b>{p}</b> = כמה אחוזים נשארו. למשל: רק {n} סופגניות נשארו! 🍩</small></label>
+        <label class="field"><span>שורה קטנה ליד</span><input data-p="stock.sub" maxlength="120" value="${U.esc(st.sub || '')}" placeholder="${U.esc(F.stockDefaults(f).sub)}"><small>ריק = ברירת המחדל שבתוך השדה</small></label>
+        <label class="field"><span>כשכמעט נגמר (20% האחרונים)</span><input data-p="stock.lowText" maxlength="120" value="${U.esc(st.lowText || '')}" placeholder="${U.esc(F.stockDefaults(f).lowText)}"></label>
+        <label class="field"><span>כשהמלאי נגמר</span><input data-p="stock.outMsg" maxlength="160" value="${U.esc(st.outMsg || '')}" placeholder="${U.esc(F.stockDefaults(f).outMsg)}"></label>
+      </div>
+      <div class="small muted" style="margin:6px 0 2px">כך זה ייראה עכשיו בטופס:</div>
+      ${(() => { const t = F.stockTexts(f, k.left, k.total); const low = k.total && k.left / k.total <= 0.2; return k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? '🔥 ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>` : `<div class="prep" style="display:block;text-align:center"><b>${U.esc(t.outMsg)}</b></div>`; })()}
       <div class="stock-meter" style="margin:10px 0 4px"><div style="display:flex;justify-content:space-between;font-weight:700"><span>נמכרו ${k.sold} מתוך ${k.total}</span><span>נשארו ${k.left} (${pct}%)</span></div>
         <div style="height:10px;border-radius:99px;background:var(--sand-2);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${100 - pct}%;background:var(--caramel)"></i></div></div>
       <p class="small muted" style="margin:6px 0">נספרות כל ההזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}: מהטופס (גם כאלה שעוד לא נקלטו) וגם הזמנות שהזנת ידנית. הזמנה שבוטלה — חוזרת למלאי. כשהמלאי נגמר הטופס מציג "אזל" ולא מקבל הזמנות.</p>
@@ -598,7 +614,7 @@
         setPath(el.dataset.p, v);
         // הפעלת המלאי בפעם הראשונה — הספירה מתחילה מעכשיו
         if (el.dataset.p === 'stock.on' && v && !f.stock.since) f.stock.since = new Date().toISOString();
-        if (el.dataset.p === 'stock.total') drawTab();
+        if (/^stock\.(total|text|sub|lowText|outMsg)$/.test(el.dataset.p)) { saved(); drawTab(); return; }
         if (el.dataset.p === 'open') { A.commit(v ? 'הטופס נפתח להזמנות' : 'הטופס נסגר להזמנות'); return; }
         saved();
         if (el.type === 'checkbox' || el.tagName === 'SELECT' || ['cutoffTime', 'leadDays', 'minItems', 'minOrder', 'minItemsWord'].includes(el.dataset.p)) drawTab();

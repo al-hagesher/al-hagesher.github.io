@@ -773,6 +773,11 @@ t('עוזרת AI: שיחה שבורה מתוקנת, וכל כלי הקריאה �
     assert.strictEqual((6 + 6 + 5) + k.other, k.sold, 'השרת והאפליקציה מגיעים לאותו מספר');
     const cfg = await A.form.buildConfig();
     assert.ok(cfg.stock.on && cfg.stock.total === 60 && cfg.stock.other === 5 && cfg.stock.since === S.form.stock.since);
+    assert.strictEqual(cfg.stock.text, 'נשארו {n} יחידות', 'ברירת מחדל');
+    S.form.stock.text = 'רק {n} סופגניות נשארו! ({p}%)'; S.form.stock.outMsg = 'נגמר! תודה 🤎';
+    const c2 = await A.form.buildConfig();
+    assert.strictEqual(c2.stock.text, 'רק {n} סופגניות נשארו! ({p}%)'); assert.strictEqual(c2.stock.outMsg, 'נגמר! תודה 🤎');
+    assert.strictEqual(A.form.stockFill(c2.stock.text, 15, 60), 'רק 15 סופגניות נשארו! (25%)');
     S.form.stock.on = false; assert.deepStrictEqual((await A.form.buildConfig()).stock, { on: false });
     // כמה להכין ב־11.12: בלי המבוטלת, לפי מוצר וטעם
     const p = A.dayPrep('2026-12-11');

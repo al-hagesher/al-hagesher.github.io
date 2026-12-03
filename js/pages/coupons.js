@@ -27,14 +27,14 @@
     const link = buildFormLink(c.code);
     const biz = A.state.settings.businessName || 'על הגשר';
     const firstLine = c.firstOrderOnly
-      ? `🎁 מתנה בשבילך: ${valText(c)} הנחה על ההזמנה הראשונה שלך ב${biz}!`
-      : `🎁 מתנה בשבילך: ${valText(c)} הנחה בהזמנה הבאה ב${biz}!`;
+      ? `מתנה בשבילך: ${valText(c)} הנחה על ההזמנה הראשונה שלך ב${biz}!`
+      : `מתנה בשבילך: ${valText(c)} הנחה בהזמנה הבאה ב${biz}!`;
     const terms = [
       c.minOrder ? `בהזמנה מעל ${U.money(c.minOrder)}` : '',
       c.to ? `בתוקף עד ${U.fmtDate(c.to)}` : '',
       c.oncePerCustomer && !c.firstOrderOnly ? 'לשימוש חד־פעמי' : ''
     ].filter(Boolean).join(' · ');
-    return `${firstLine}\n\nהקוד שלך: *${c.code}*\n${terms ? `(${terms})\n` : ''}${link ? `\nלחצי כאן והקוד יתמלא לבד:\n${link}\n` : ''}\nמחכה לך 🤎`;
+    return `${firstLine}\n\nהקוד שלך: *${c.code}*\n${terms ? `(${terms})\n` : ''}${link ? `\nלחצי כאן והקוד יתמלא לבד:\n${link}\n` : ''}\nמחכה לך`;
   }
   const randomCode = () => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

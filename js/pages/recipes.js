@@ -37,11 +37,11 @@
     title: 'מתכונים',
     render(main) {
       A.setActions(`<button class="btn" data-act="new">${A.icon('plus')}מתכון חדש</button>`);
-      const cats = ['הכל', '★ מועדפים', '📖 מתכוני בסיס', ...A.RECIPE_CATS.filter(c => A.state.recipes.some(r => r.category === c))];
+      const cats = ['הכל', 'מועדפים', 'מתכוני בסיס', ...A.RECIPE_CATS.filter(c => A.state.recipes.some(r => r.category === c))];
       let list = A.state.recipes.filter(r => {
-        if (view.cat === '★ מועדפים' && !r.favorite) return false;
-        if (view.cat === '📖 מתכוני בסיס' && !r.library) return false;
-        if (!['הכל', '★ מועדפים', '📖 מתכוני בסיס'].includes(view.cat) && r.category !== view.cat) return false;
+        if (view.cat === 'מועדפים' && !r.favorite) return false;
+        if (view.cat === 'מתכוני בסיס' && !r.library) return false;
+        if (!['הכל', 'מועדפים', 'מתכוני בסיס'].includes(view.cat) && r.category !== view.cat) return false;
         if (view.q && !(r.name + ' ' + (r.tags || []).join(' ') + ' ' + (r.description || '')).includes(view.q)) return false;
         return true;
       }).map(r => ({ r, p: C.pricing(r) }));

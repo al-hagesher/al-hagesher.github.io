@@ -225,7 +225,7 @@
         ${bio ? `<button type="button" class="lock-bio" data-bio>${FP}<span>${esc(bio.label || 'פתיחה בטביעת אצבע')}</span></button>` : ''}
         <div class="lock-dots" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
         <div class="lock-err" role="alert" aria-live="assertive"></div>
-        <div class="lock-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}<span></span><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="מחיקה">⌫</button></div>
+        <div class="lock-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}<span></span><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="מחיקה"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m16 9-5 6M11 9l5 6"/></svg></button></div>
         ${links.map((l, i) => `<button type="button" class="lock-link" data-l="${i}">${esc(l.label)}</button>`).join('')}
       </div>`;
       // ניסיון טביעת אצבע: הצלחה — נפתח; ביטול — נשארים במקלדת בשקט
@@ -333,8 +333,8 @@
       ok.onchange = () => { go.disabled = !ok.checked; };
       const text = `מפתח האיפוס של אפליקציית "על הגשר"\n\n${recovery}\n\nמשמש רק אם שוכחים את הקוד של 6 הספרות.\nלא לשלוח לאף אחד.`;
       box.onclick = async e => {
-        if (e.target.closest('[data-share]')) { try { await navigator.share({ title: 'מפתח איפוס — על הגשר', text }); e.target.closest('[data-share]').textContent = 'נשלח ✓'; } catch (er) { } }
-        if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(recovery); e.target.textContent = 'הועתק ✓'; } catch (er) { e.target.textContent = 'לא הצלחתי להעתיק'; } }
+        if (e.target.closest('[data-share]')) { try { await navigator.share({ title: 'מפתח איפוס — על הגשר', text }); e.target.closest('[data-share]').textContent = 'נשלח'; } catch (er) { } }
+        if (e.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(recovery); e.target.textContent = 'הועתק'; } catch (er) { e.target.textContent = 'לא הצלחתי להעתיק'; } }
         if (e.target.closest('[data-dl]')) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = 'מפתח-איפוס-על-הגשר.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
         if (e.target.closest('[data-print]')) { const w = root.open('', '_blank'); if (w) { w.document.write(`<pre dir="rtl" style="font:20px sans-serif;white-space:pre-wrap">${esc(text)}</pre>`); w.document.close(); w.print(); } }
         if (e.target.closest('[data-go]') && ok.checked) resolve();
@@ -556,7 +556,7 @@
       if (c !== 'yes') return;
       overlay().innerHTML = '<div class="lock-in"><h2>רגע…</h2><p class="lock-sub">אשרי בחיישן של המכשיר</p></div>';
       const r = await X.bioEnable();
-      if (r.ok) A.toast && A.toast('מעכשיו אפשר לפתוח בטביעת אצבע ✓');
+      if (r.ok) A.toast && A.toast('מעכשיו אפשר לפתוח בטביעת אצבע');
       else if (r.msg !== 'בוטל') await notice({ title: 'לא הצלחתי להפעיל', sub: esc(r.msg) + '<br>אפשר להמשיך עם הקוד של 6 הספרות.', buttons: [{ label: 'הבנתי', value: 1 }] });
     } catch (e) { } finally { closeOverlay(); }
   }

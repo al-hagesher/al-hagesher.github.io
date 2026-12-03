@@ -69,7 +69,7 @@
   A.isStandalone = () => root.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   A.platform = () => { const ua = navigator.userAgent; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'desktop'; };
   root.addEventListener('beforeinstallprompt', e => { e.preventDefault(); A.install.prompt = e; if (A.route().page === 'settings') A.refresh(); });
-  root.addEventListener('appinstalled', () => { A.install.prompt = null; A.toast('האפליקציה הותקנה 🎉'); });
+  root.addEventListener('appinstalled', () => { A.install.prompt = null; A.toast('האפליקציה הותקנה'); });
 
   // גרסה חדשה באתר: מרעננים לבד (כשאין חלון עריכה פתוח), כדי שגרסה ישנה שנשארה פתוחה לא תשמור טופס ישן
   const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();

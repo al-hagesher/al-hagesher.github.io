@@ -25,7 +25,7 @@
           <select data-f="sort" style="width:auto">${A.opts([['total', 'לפי סכום'], ['count', 'לפי מספר הזמנות'], ['last', 'לפי הזמנה אחרונה'], ['name', 'לפי שם']], view.sort)}</select>
         </div>
         <div class="card">${list.length ? `<div class="table-wrap"><table><thead><tr><th>שם</th><th class="hide-m">טלפון</th><th class="n">הזמנות</th><th class="n">סה״כ</th><th class="n">אחרונה</th></tr></thead><tbody>
-          ${list.map(c => `<tr class="click" data-c="${U.esc(c.key)}"><td><b>${U.esc(c.name)}</b>${c.count >= 5 ? ' <span class="badge brown">VIP</span>' : ''}${c.allergies ? ' <span class="badge warn">רגישות</span>' : ''}${c.birthday ? ` <span class="small muted">🎂 ${U.esc(c.birthday)}</span>` : ''}</td>
+          ${list.map(c => `<tr class="click" data-c="${U.esc(c.key)}"><td><b>${U.esc(c.name)}</b>${c.count >= 5 ? ' <span class="badge brown">VIP</span>' : ''}${c.allergies ? ' <span class="badge warn">רגישות</span>' : ''}${c.birthday ? ` <span class="small muted">${A.icon('cake', 'inl')} ${U.esc(c.birthday)}</span>` : ''}</td>
           <td class="hide-m" dir="ltr" style="text-align:end">${U.esc(c.phone || '')}</td><td class="n">${c.count}</td><td class="n">${U.money(c.total, 0)}</td><td class="n small">${U.fmtDate(c.last)}</td></tr>`).join('')}
         </tbody></table></div>` : `<div class="empty"><h3>עוד אין לקוחות</h3><p>לקוחות נוספות כאן אוטומטית מכל הזמנה.</p></div>`}</div>`;
       main.oninput = e => { if (e.target.dataset.f === 'q') { view.q = e.target.value.trim(); const p = e.target.selectionStart; A.refresh(); const i = main.querySelector('[data-f=q]'); i.focus(); i.setSelectionRange(p, p); } };

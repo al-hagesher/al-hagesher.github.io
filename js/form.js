@@ -102,7 +102,7 @@
   // היום הקרוב שפתוח להזמנות בטופס (ברירת מחדל לתאריך המלאי)
   F.nextOpenDate = () => A.nextOpenDay(fs());
   // טקסטים של הספירה לאחור — פשוט: "לפני המספר" + המספר + "אחרי המספר" (למשל: נשארו 13 סופגניות)
-  F.stockDefaults = f => ({ before: 'נשארו', after: String(f.minItemsWord || '').trim() || 'סופגניות', sub: 'הזמנות עד גמר המלאי', lowText: 'כמעט נגמר!', outMsg: 'המלאי אזל 🤎 תודה רבה! ההזמנות נסגרו.' });
+  F.stockDefaults = f => ({ before: 'נשארו', after: String(f.minItemsWord || '').trim() || 'סופגניות', sub: 'הזמנות עד גמר המלאי', lowText: 'כמעט נגמר!', outMsg: 'המלאי אזל — תודה רבה! ההזמנות נסגרו.' });
   const clip = (s, n) => String(s || '').trim().slice(0, n);
   F.stockConfigTexts = f => {
     const st = f.stock || {}, d = F.stockDefaults(f);
@@ -248,7 +248,7 @@
           const subtotal = items.reduce((s, i) => s + (+i.qty || 0) * (+i.unitPrice || 0), 0);
           const res = C.validateCoupon(p.couponCode, subtotal, (row.created_at || '').slice(0, 10) || U.today(), p.phone);
           couponCode = p.couponCode; couponDiscount = +p.couponDiscount;
-          if (!res.ok) itemNotes.push(`⚠ קופון ${p.couponCode} הוחל בטופס (${U.money(couponDiscount)}), אבל לפי הרישום שלך: ${res.reason}`);
+          if (!res.ok) itemNotes.push(`לבדיקה: קופון ${p.couponCode} הוחל בטופס (${U.money(couponDiscount)}), אבל לפי הרישום שלך: ${res.reason}`);
         }
         const o = {
           id, num: A.state.settings.nextOrderNum++, formRef: 1000 + row.id, customerName: p.name, phone: p.phone, date: p.date, time: p.time || '',
@@ -274,7 +274,7 @@
     const o = orders[0];
     const msg = claim ? `${o.customerName} שלחה את ההזמנה ודיווחה ששילמה ב${o.payClaim.method || 'העברה'} — בדקי ואשרי`
       : orders.length === 1 ? `הזמנה חדשה מ${o.customerName} ל${U.relDay(o.date)} · ${U.money(C.orderTotals(o).total)}${o.payDue > 0 && C.awaitsSend(o) ? ' · עוד לא שלחה (ממתינה לתשלום ולשליחה)' : ''}` : `${orders.length} הזמנות חדשות מהטופס`;
-    A.toast('🛎️ ' + msg);
+    A.toast(msg);
     try { const ctx = new (root.AudioContext || root.webkitAudioContext)(); [0, .18].forEach((t, i) => { const os = ctx.createOscillator(), g = ctx.createGain(); os.frequency.value = i ? 1046 : 784; os.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .35); os.start(ctx.currentTime + t); os.stop(ctx.currentTime + t + .4); }); } catch (e) { }
     try { if (root.Notification && Notification.permission === 'granted') new Notification('על הגשר', { body: msg, icon: 'assets/icon.png' }); } catch (e) { }
     if (!document.getElementById('modal').open) A.refresh();
@@ -416,7 +416,7 @@
           <label class="field"><span>כשהמלאי נגמר</span><input data-p="stock.outMsg" maxlength="160" value="${U.esc(st.outMsg || '')}" placeholder="${U.esc(d.outMsg)}"></label>
         </div></details>
       <div class="small muted" style="margin:12px 0 4px;font-weight:600">כך זה נראה בטופס עכשיו:</div>
-      ${k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}">${dayLbl ? `<div class="small muted">📅 ל${U.esc(dayLbl)}</div>` : ''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? '🔥 ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>`
+      ${k.left ? `<div class="prep" style="display:block;${low ? 'border-color:var(--bad);background:var(--bad-bg)' : ''}">${dayLbl ? `<div class="small muted">${A.icon('calendar', 'inl')} ל${U.esc(dayLbl)}</div>` : ''}<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${low ? A.icon('flame', 'inl') + ' ' : ''}${U.esc(t.text)}</b><span class="small muted">${U.esc(low ? t.lowText : t.sub)}</span></div><div style="height:8px;border-radius:99px;background:var(--sand);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${pct}%;background:${low ? 'var(--bad)' : 'var(--caramel)'}"></i></div></div>`
         : `<div class="prep" style="display:block;text-align:center"><b>${U.esc(t.outMsg)}</b></div>`}
       <div class="stock-sum"><div><b>${k.sold}</b><span>${k.date ? `כבר הוזמנו ל${U.esc(dayLbl)}` : 'כבר הוזמנו'}</span></div><div><b>${k.left}</b><span>נשארו</span></div><div><b>${k.total}</b><span>במלאי</span></div></div>
       ${(() => {
@@ -429,7 +429,7 @@
           ${pending > 0 ? `<div class="sl-row muted"><span>הזמנות חדשות מהטופס שעוד לא נקלטו לאפליקציה</span><b>${pending}</b></div>` : ''}
           <div class="sl-row tot"><span>סה״כ</span><b>${k.sold}</b></div></details>` : '';
       })()}
-      <div class="small muted" style="margin-top:6px;text-align:center">${F.liveLeft != null ? '✓ זה בדיוק מה שהלקוחות רואות בטופס עכשיו' : navigator.onLine ? 'בודקת מול הטופס…' : 'אין אינטרנט — מוצג החישוב במכשיר'}</div>
+      <div class="small muted" style="margin-top:6px;text-align:center">${F.liveLeft != null ? A.icon('check', 'inl') + ' זה בדיוק מה שהלקוחות רואות בטופס עכשיו' : navigator.onLine ? 'בודקת מול הטופס…' : 'אין אינטרנט — מוצג החישוב במכשיר'}</div>
       <p class="small muted" style="margin:8px 0 6px">${k.date ? `נספרות <b>כל</b> ההזמנות ל${U.esc(dayLbl)} — גם כאלה שהגיעו לפני שהפעלת את הספירה` : `נספרות הזמנות מ־${k.since ? U.esc(A.sentAt({ createdTs: k.since }, true)) : 'ההתחלה'}`}: מהטופס (גם כאלה שעוד לא נקלטו) והזמנות שהזנת ידנית. הזמנה שבוטלה או נמחקה — חוזרת למלאי; שינוי כמות בהזמנה — מתעדכן.</p>
       ${k.date ? '' : `<button class="btn sm ghost" data-act="stockReset">${A.icon('clock')}סבב חדש — להתחיל לספור מעכשיו</button>`}` : '<p class="small muted" style="margin:8px 0 0">למשל: 60 סופגניות לשישי — הלקוחות רואות כמה נשארו, וכשנגמר אי אפשר להזמין לאותו יום.</p>'}
     </div>`;
@@ -501,7 +501,7 @@
   const tabHtml = () => ({ products: productsHtml, days: daysHtml, pay: payHtml, texts: textsHtml }[ui.tab] || productsHtml)();
   const topHtml = link => {
     const f = fs(), fromForm = A.state.orders.filter(o => o.source === 'טופס הזמנה').length;
-    const shareText = `${f.title || 'הזמנות'} 🤎\nלהזמנה: ${link}`;
+    const shareText = `${f.title || 'הזמנות'}\nלהזמנה: ${link}`;
     return `<div class="card section cables">
       <div class="card-h"><h3>${A.icon('link')}הקישור הקבוע שלך</h3><span data-form-status class="sync-pill"></span></div>
       <div class="fp-top">
@@ -631,7 +631,7 @@
           const b = e.target.closest('[data-act=create]'); if (!b) return;
           b.disabled = true; b.textContent = 'יוצרת…';
           const ok = await F.create();
-          A.toast(ok ? 'הטופס מוכן! 🎉' : 'לא הצלחתי ליצור את הטופס — בדקי חיבור לאינטרנט'); A.refresh();
+          A.toast(ok ? 'הטופס מוכן!' : 'לא הצלחתי ליצור את הטופס — בדקי חיבור לאינטרנט'); A.refresh();
         };
         return;
       }

@@ -662,13 +662,13 @@
     }
     if (m.type === 'tool') {
       const failed = m.error || /"error"/.test(m.result || '');
-      return `<div class="msg msg-tool ${failed ? 'err' : ''}">${failed ? '⚠' : '✓'} ${U.esc(TOOL_LABEL[m.name] || 'בדקתי נתונים')}${failed && m.result ? ` — ${U.esc(String(m.result).replace(/^\{"error":"|"\}$|[{}"]/g, '').slice(0, 120))}` : ''}</div>`;
+      return `<div class="msg msg-tool ${failed ? 'err' : ''}">${A.icon(failed ? 'alert' : 'check', 'inl')} ${U.esc(TOOL_LABEL[m.name] || 'בדקתי נתונים')}${failed && m.result ? ` — ${U.esc(String(m.result).replace(/^\{"error":"|"\}$|[{}"]/g, '').slice(0, 120))}` : ''}</div>`;
     }
     if (m.type === 'loading') return `<div class="msg msg-a loading"><span></span><span></span><span></span></div>`;
     if (m.type === 'approval') {
-      if (m.resolved === 'yes') return `<div class="msg msg-approval resolved">✓ אושר: ${U.esc(approvalText(m.toolName, m.input))}</div>`;
-      if (m.resolved === 'no') return `<div class="msg msg-approval resolved">✗ בוטל: ${U.esc(approvalText(m.toolName, m.input))}</div>`;
-      return `<div class="msg msg-approval" data-approval-id="${m._id}">❓ ${U.esc(approvalText(m.toolName, m.input))}<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" data-apr-yes>${A.icon('check')}אשר</button><button class="btn sm ghost" data-apr-no>${A.icon('x')}בטל</button></div></div>`;
+      if (m.resolved === 'yes') return `<div class="msg msg-approval resolved">${A.icon('check', 'inl')} אושר: ${U.esc(approvalText(m.toolName, m.input))}</div>`;
+      if (m.resolved === 'no') return `<div class="msg msg-approval resolved">${A.icon('x', 'inl')} בוטל: ${U.esc(approvalText(m.toolName, m.input))}</div>`;
+      return `<div class="msg msg-approval" data-approval-id="${m._id}">${A.icon('help', 'inl')} ${U.esc(approvalText(m.toolName, m.input))}<div class="row" style="margin-top:8px;gap:8px"><button class="btn sm" data-apr-yes>${A.icon('check')}אשר</button><button class="btn sm ghost" data-apr-no>${A.icon('x')}בטל</button></div></div>`;
     }
     return '';
   }
@@ -679,7 +679,7 @@
     main.innerHTML = `
       <div class="assistant-wrap">
         <div class="card section" style="padding:14px 18px;display:flex;gap:14px;align-items:center">
-          <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--brown),var(--brown-3));color:var(--cream);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0">✦</div>
+          <div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--brown),var(--brown-3));color:var(--cream);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0">${A.icon('spark')}</div>
           <div>
             <h2 class="display" style="margin:0;font-size:1.65rem;color:var(--brown)">העוזרת של הדסה</h2>
             <p class="small muted" style="margin:2px 0 0;letter-spacing:.01em">רואה הזמנות, לקוחות, מחסן, רווחים ומשובים · פעולות רגישות מחכות לאישור שלך</p>
@@ -756,7 +756,7 @@
         }
       } catch (e) {
         uiReplaceLoading();
-        uiAppend({ type: 'text', text: '⚠ ' + e.message, error: true });
+        uiAppend({ type: 'text', text: e.message, error: true });
       } finally {
         saveApiMessages(apiMsgs);
         saveChat(uiMsgs.filter(x => persistTypes.includes(x.type)));

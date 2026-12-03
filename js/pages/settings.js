@@ -36,7 +36,7 @@
         </div>
         <div class="card"><div class="card-h"><h3>${A.icon('download')}גיבוי ושחזור</h3></div>
           <p style="margin-top:0">${A.sync && A.sync.enabled() ? 'הסנכרון שומר עותק מעודכן בענן. בנוסף, מומלץ להוריד גיבוי לקובץ פעם בחודש.' : 'כל הנתונים נשמרים בדפדפן במכשיר הזה. מחיקת נתוני גלישה או החלפת מכשיר — ימחקו אותם. <b>גבי פעם בשבוע</b> או הפעילי סנכרון.'}</p>
-          <p class="small" style="margin:0 0 6px">${A.storage.persisted === true ? '✓ האחסון במכשיר מוגן מפני מחיקה אוטומטית של הדפדפן.' : A.storage.persisted === false ? '⚠️ הדפדפן לא אישר אחסון מוגן. התקנת האפליקציה על המסך הראשי והפעלת סנכרון שומרות על הנתונים.' : ''}</p>
+          <p class="small" style="margin:0 0 6px">${A.storage.persisted === true ? A.icon('check', 'inl') + ' האחסון במכשיר מוגן מפני מחיקה אוטומטית של הדפדפן.' : A.storage.persisted === false ? A.icon('alert', 'inl') + ' הדפדפן לא אישר אחסון מוגן. התקנת האפליקציה על המסך הראשי והפעלת סנכרון שומרות על הנתונים.' : ''}</p>
           <p class="small ${lastB == null || lastB > 7 ? '' : 'muted'}" style="${lastB == null || lastB > 7 ? 'color:var(--bad)' : ''}">${lastB == null ? 'עוד לא בוצע גיבוי.' : `גיבוי אחרון: ${U.fmtDate(s.lastBackup)} (לפני ${lastB} ימים)`}</p>
           <div class="row"><button class="btn" data-act="backup">${A.icon('download')}הורדת גיבוי</button>
           <label class="btn ghost">${A.icon('upload')}שחזור מגיבוי<input type="file" accept=".json,application/json" data-restore hidden></label>
@@ -92,7 +92,7 @@
         const act = b.dataset.act;
         if (act.startsWith('sync')) return syncAction(act, b);
         if (act === 'lockNow') return A.secure.lockNow();
-        if (act === 'bioOn') { const r = await A.secure.bioEnable(); A.toast(r.ok ? 'מעכשיו אפשר לפתוח בטביעת אצבע ✓' : r.msg); A.refresh(); return; }
+        if (act === 'bioOn') { const r = await A.secure.bioEnable(); A.toast(r.ok ? 'מעכשיו אפשר לפתוח בטביעת אצבע' : r.msg); A.refresh(); return; }
         if (act === 'bioOff') { if (!await A.confirm('לכבות את הפתיחה בטביעת אצבע במכשיר הזה? הקוד של 6 הספרות ימשיך לעבוד.', 'כיבוי', false)) return; await A.secure.bioDisable(); A.toast('כובה'); A.refresh(); return; }
         if (act === 'changePin') { if (await A.secure.changePinFlow()) A.toast('הקוד הוחלף'); return; }
         if (act === 'newRecovery') { if (await A.secure.newRecoveryFlow()) A.toast('נוצר מפתח איפוס חדש — הישן כבר לא עובד'); return; }
@@ -209,7 +209,7 @@
       if (!await A.confirm('להפעיל סנכרון חדש מהמכשיר הזה?<br><br><b>אם כבר הפעלת סנכרון במחשב או בטלפון אחר — לחצי "ביטול" ובחרי "חיבור"</b>, אחרת המכשירים לא יראו זה את זה.', 'כן, זה המכשיר הראשון', false)) return;
       b.disabled = true; b.textContent = 'מפעילה…';
       const ok = await S.enable();
-      A.refresh(); A.toast(ok ? 'הסנכרון פעיל ☁️' : 'לא הצלחתי להתחבר — בדקי אינטרנט ונסי שוב');
+      A.refresh(); A.toast(ok ? 'הסנכרון פעיל' : 'לא הצלחתי להתחבר — בדקי אינטרנט ונסי שוב');
       if (!ok) await S.disable();
     }
     if (act === 'syncJoin') joinDialog();
@@ -232,7 +232,7 @@
         w.addEventListener('click', async e => {
           const go = e.target.closest('[data-go]'); if (!go) return;
           go.disabled = true; go.textContent = 'מתחברת…';
-          try { await A.sync.join(w.querySelector('#joinCode').value); A.closeModal(); A.go('settings'); A.refresh(); A.toast('המכשיר מחובר ומסונכרן ☁️'); }
+          try { await A.sync.join(w.querySelector('#joinCode').value); A.closeModal(); A.go('settings'); A.refresh(); A.toast('המכשיר מחובר ומסונכרן'); }
           catch (err) { go.disabled = false; go.textContent = 'חיבור'; A.toast(err.message || 'החיבור נכשל'); }
         });
       }
@@ -246,7 +246,7 @@
     render(main, [code]) {
       // הקוד הסודי לא נשאר בשורת הכתובת ובהיסטוריה
       try { history.replaceState(null, '', location.pathname + location.search + '#/pair'); } catch (e) { }
-      if (A.sync && A.sync.enabled() && A.sync.cfg().code === code) { main.innerHTML = `<div class="card empty"><h3>המכשיר הזה כבר מחובר ☁️</h3><a class="btn" href="#/">לדף הבית</a></div>`; return; }
+      if (A.sync && A.sync.enabled() && A.sync.cfg().code === code) { main.innerHTML = `<div class="card empty"><h3>המכשיר הזה כבר מחובר</h3><a class="btn" href="#/">לדף הבית</a></div>`; return; }
       main.innerHTML = `<div class="card empty"><h3>חיבור המכשיר לסנכרון</h3><p>אחרי החיבור, כל הנתונים של על הגשר יופיעו כאן ויתעדכנו אוטומטית.</p><button class="btn" data-go>${A.icon('cloud')}להמשיך</button></div>`;
       main.onclick = e => { if (e.target.closest('[data-go]')) joinDialog(code || ''); };
       if (code) joinDialog(code);

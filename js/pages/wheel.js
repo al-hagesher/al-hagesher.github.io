@@ -59,7 +59,7 @@
         const st = streak(), w1 = avgRange(U.addDays(U.today(), -6), U.today()), w0 = avgRange(U.addDays(U.today(), -13), U.addDays(U.today(), -7));
         main.innerHTML = `
         <div class="grid g3 section">
-          <div class="card kpi"><div class="lbl">${A.icon('flame')}רצף ימים</div><div class="val">${st}</div><div class="sub">${todayEntry() ? 'היום כבר מילאת ✓' : 'עוד לא מילאת היום'}</div></div>
+          <div class="card kpi"><div class="lbl">${A.icon('flame')}רצף ימים</div><div class="val">${st}</div><div class="sub">${todayEntry() ? 'היום כבר מילאת' : 'עוד לא מילאת היום'}</div></div>
           <div class="card kpi"><div class="lbl">ממוצע 7 ימים</div><div class="val">${w1 != null ? U.fmt(U.round(w1, 1)) : '—'}</div>${w1 != null && w0 != null ? `<div class="sub">${w1 >= w0 ? '▲' : '▼'} ${U.fmt(U.round(Math.abs(w1 - w0), 1))} מהשבוע הקודם</div>` : ''}</div>
           <div class="card kpi" style="display:flex;align-items:center;justify-content:center"><button class="btn" data-act="new">${A.icon(todayEntry() ? 'edit' : 'plus')}${todayEntry() ? 'עדכון היום' : 'צ׳ק־אין להיום'}</button></div>
         </div>
@@ -145,7 +145,7 @@
             Object.assign(t, { date, mood: v.mood, wins: v.wins, gratitude: v.gratitude, focus: v.focus, scores, notes, demo: false });
             if (sameDay && x) A.state.wheel.entries = A.state.wheel.entries.filter(e => e !== x);
             if (!sameDay && !x) A.state.wheel.entries.push(t);
-            view.sel = t.id; A.closeModal(); A.commit('הגלגל נשמר 🤎');
+            view.sel = t.id; A.closeModal(); A.commit('הגלגל נשמר');
           }
           if (e.target.closest('[data-del]')) {
             A.closeModal();

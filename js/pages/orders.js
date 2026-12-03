@@ -186,10 +186,10 @@
     if (!(o.payDue > 0) || t.paid >= o.payDue - 0.01 || o.status === 'cancelled') return '';
     const kind = o.payMode === 'full' ? 'תשלום מלא' : 'מקדמה';
     const ago = o.createdTs ? Math.max(0, Math.floor((Date.now() - new Date(o.createdTs)) / 36e5)) : null;
-    if (o.payClaim) return `<div class="notice info section">${A.icon('wallet')}<div><b>✓ הלקוחה שלחה את ההזמנה ודיווחה ששילמה ${U.money(o.payDue)} ב${U.esc(o.payClaim.method || 'העברה')}.</b> בדקי באפליקציה שהכסף נכנס, ואז אשרי.
+    if (o.payClaim) return `<div class="notice info section">${A.icon('wallet')}<div><b>${A.icon('check', 'inl')} הלקוחה שלחה את ההזמנה ודיווחה ששילמה ${U.money(o.payDue)} ב${U.esc(o.payClaim.method || 'העברה')}.</b> בדקי באפליקציה שהכסף נכנס, ואז אשרי.
       <div style="margin-top:8px"><button class="btn sm" data-approvepay>${A.icon('check')}התשלום התקבל — אישור ההזמנה</button></div></div></div>`;
     const agoTxt = ago == null ? '' : ago < 1 ? 'לפני פחות משעה' : ago === 1 ? 'לפני שעה' : `לפני ${ago} שעות`;
-    const head = C.awaitsSend(o) ? `<b>⏳ הלקוחה עוד לא שלחה את ההזמנה.</b> היא מילאה את הטופס, אבל עוד לא לחצה על "שליחת ההזמנה" אחרי התשלום (${kind}: ${U.money(o.payDue)})${agoTxt ? ` · מילאה ${agoTxt}` : ''}`
+    const head = C.awaitsSend(o) ? `<b>${A.icon('hourglass', 'inl')} הלקוחה עוד לא שלחה את ההזמנה.</b> היא מילאה את הטופס, אבל עוד לא לחצה על "שליחת ההזמנה" אחרי התשלום (${kind}: ${U.money(o.payDue)})${agoTxt ? ` · מילאה ${agoTxt}` : ''}`
       : `<b>ממתינה ל${kind}: ${U.money(o.payDue)}.</b> ההזמנה לא מאושרת עד שהתשלום מתקבל${agoTxt ? ` · נשלחה ${agoTxt}` : ''}`;
     return `<div class="notice section">${A.icon('wallet')}<div>${head}${A.payOverdue(o) ? ' · <b>עבר הזמן לתשלום</b> — אפשר לבטל או לשלוח תזכורת' : ''}.
       <div class="row" style="margin-top:8px"><button class="btn sm" data-approvepay>${A.icon('check')}התשלום התקבל — אישור ההזמנה</button>${A.payOverdue(o) ? `<button class="btn sm danger" data-cancelunpaid>${A.icon('x')}ביטול ההזמנה</button>` : ''}</div></div></div>`;
@@ -203,10 +203,10 @@
     const pickup = (A.state.form && A.state.form.pickupAddress) || A.state.settings.address || '';
     const pay = A.state.form && A.state.form.payInfo || '';
     return [
-      { label: 'אישור הזמנה', text: `היי ${first}, תודה שהזמנת מ${biz}! 🤎 ההזמנה מאושרת.\n${items}\nמועד: ${when} (${o.method === 'delivery' ? 'משלוח' : 'איסוף'})${o.method !== 'delivery' && pickup ? `\nכתובת לאיסוף: ${pickup}` : ''}\nסה״כ: ${U.money(t.total)}${t.paid ? `\nשולם: ${U.money(t.paid)}` : ''}${pay && t.balance ? `\n${pay}` : ''}\nמחכה לאפות בשבילך!` },
-      { label: 'ההזמנה מוכנה', text: `היי ${first}, ההזמנה שלך מ${biz} מוכנה ${o.method === 'delivery' ? 'ויוצאת אלייך' : 'לאיסוף'} 🥐${t.balance ? `\nיתרה לתשלום: ${U.money(t.balance)}` : ''}` },
-      { label: 'תזכורת תשלום', text: o.payDue > 0 && t.paid < o.payDue ? `היי ${first}, כדי לאשר את הזמנה #${o.num} חסר${o.payMode === 'full' ? ' התשלום' : 'ה המקדמה'} של ${U.money(o.payDue - t.paid)}.${(A.state.form.pay || {}).bit || A.state.settings.phone ? ` ביט: ${(A.state.form.pay || {}).bit || A.state.settings.phone}` : ''}${A.safeUrl((A.state.form.pay || {}).paybox) ? `\nפייבוקס: ${A.safeUrl(A.state.form.pay.paybox)}` : ''}${C.awaitsSend(o) && A.form && A.form.link() ? `\nאחרי התשלום — פתחי שוב את הטופס ולחצי "שליחת ההזמנה": ${A.form.link()}` : ''}\nתודה! 🤎` : `היי ${first}, תזכורת עדינה — נשארה יתרה של ${U.money(t.balance)} על הזמנה #${o.num}. אפשר בביט/פייבוקס. תודה! 🤎` },
-      { label: 'בקשת חוות דעת', text: `היי ${first}, מקווה שנהניתם! 🤎 אשמח לשמוע איך היה — ואם אהבת, תמונה או המלצה קטנה עוזרות לי מאוד.${A.fb && A.fb.ready() ? `\nכאן זה לוקח פחות מדקה: ${A.fb.link(o.num)}` : ''}` },
+      { label: 'אישור הזמנה', text: `היי ${first}, תודה שהזמנת מ${biz}! ההזמנה מאושרת.\n${items}\nמועד: ${when} (${o.method === 'delivery' ? 'משלוח' : 'איסוף'})${o.method !== 'delivery' && pickup ? `\nכתובת לאיסוף: ${pickup}` : ''}\nסה״כ: ${U.money(t.total)}${t.paid ? `\nשולם: ${U.money(t.paid)}` : ''}${pay && t.balance ? `\n${pay}` : ''}\nמחכה לאפות בשבילך!` },
+      { label: 'ההזמנה מוכנה', text: `היי ${first}, ההזמנה שלך מ${biz} מוכנה ${o.method === 'delivery' ? 'ויוצאת אלייך' : 'לאיסוף'}${t.balance ? `\nיתרה לתשלום: ${U.money(t.balance)}` : ''}` },
+      { label: 'תזכורת תשלום', text: o.payDue > 0 && t.paid < o.payDue ? `היי ${first}, כדי לאשר את הזמנה #${o.num} חסר${o.payMode === 'full' ? ' התשלום' : 'ה המקדמה'} של ${U.money(o.payDue - t.paid)}.${(A.state.form.pay || {}).bit || A.state.settings.phone ? ` ביט: ${(A.state.form.pay || {}).bit || A.state.settings.phone}` : ''}${A.safeUrl((A.state.form.pay || {}).paybox) ? `\nפייבוקס: ${A.safeUrl(A.state.form.pay.paybox)}` : ''}${C.awaitsSend(o) && A.form && A.form.link() ? `\nאחרי התשלום — פתחי שוב את הטופס ולחצי "שליחת ההזמנה": ${A.form.link()}` : ''}\nתודה!` : `היי ${first}, תזכורת עדינה — נשארה יתרה של ${U.money(t.balance)} על הזמנה #${o.num}. אפשר בביט/פייבוקס. תודה!` },
+      { label: 'בקשת חוות דעת', text: `היי ${first}, מקווה שנהניתם! אשמח לשמוע איך היה — ואם אהבת, תמונה או המלצה קטנה עוזרות לי מאוד.${A.fb && A.fb.ready() ? `\nכאן זה לוקח פחות מדקה: ${A.fb.link(o.num)}` : ''}` },
       ...(A.state.settings.cancellationPolicy ? [{ label: 'מדיניות ביטולים', text: A.state.settings.cancellationPolicy }] : [])
     ].filter(m => m.label !== 'תזכורת תשלום' || t.balance > 0);
   }
@@ -224,7 +224,7 @@
       ${t.discount ? `<tr><td>הנחה</td><td class="n">−${U.money(t.discount)}</td></tr>` : ''}${t.delivery ? `<tr><td>משלוח</td><td class="n">${U.money(t.delivery)}</td></tr>` : ''}
       <tr><td><b>סה״כ</b></td><td class="n"><b>${U.money(t.total)}</b></td></tr><tr><td>שולם</td><td class="n">${U.money(t.paid)}</td></tr>${t.balance ? `<tr><td>יתרה</td><td class="n">${U.money(t.balance)}</td></tr>` : ''}</table><hr>
       ${o.allergies ? `<p><b>רגישויות:</b> ${U.esc(o.allergies)}</p>` : ''}${o.notes ? `<p>${U.esc(o.notes)}</p>` : ''}
-      <p style="text-align:center;color:#7d5f4c">תודה שבחרת ב${U.esc(A.state.settings.businessName)} 🤎</p>
+      <p style="text-align:center;color:#7d5f4c">תודה שבחרת ב${U.esc(A.state.settings.businessName)}</p>
       ${qr ? `<div style="text-align:center;border-top:1px dashed #ad7c50;padding-top:10px"><b style="font-family:'Frank Ruhl Libre',serif;font-size:1.2em;color:#4a2a16">איך היה?</b><div style="color:#7d5f4c;font-size:.9em">סרקי ושתפי אותנו — פחות מדקה</div><img src="${qr.img}" style="width:120px;height:120px;margin-top:6px" alt=""></div>` : ''}</body></html>`);
     w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 500);
   }
@@ -240,6 +240,8 @@
     const byDay = U.groupBy(list, o => o.date);
     const w = root.open('', '_blank');
     if (!w) return A.toast('הדפדפן חסם חלון — אפשרי חלונות קופצים');
+    // אייקון קטן להדפסה (בחלון נפרד — עם גודל קבוע)
+    const pi = n => A.icon(n).replace('<svg ', '<svg width="13" height="13" style="vertical-align:-2px;margin-inline-end:3px" ');
     const dayBlock = (iso) => {
       const os = byDay[iso] || [];
       const dayTotal = os.reduce((s, o) => s + C.orderTotals(o).total, 0);
@@ -249,7 +251,7 @@
           return `<article class="ord">
             <header><div><b>#${o.num}</b> · ${U.esc(o.customerName || 'ללא שם')}${o.phone ? ` · <span dir="ltr">${U.esc(o.phone)}</span>` : ''}</div>
               <div class="right"><b>${U.money(t.total)}</b>${t.balance ? `<span class="bal"> · יתרה ${U.money(t.balance)}</span>` : ''}</div></header>
-            <div class="meta">${o.time ? '⏰ ' + o.time + ' · ' : ''}${o.method === 'delivery' ? '🚚 משלוח: ' + U.esc(o.address || '') : '🛍 איסוף עצמי'}${o.allergies ? ` · <b>⚠ רגישויות: ${U.esc(o.allergies)}</b>` : ''}${o.createdTs && o.source === 'טופס הזמנה' ? ` · <span class="muted">נשלחה ${A.sentAt(o, true)}</span>` : ''}</div>
+            <div class="meta">${o.time ? pi('clock') + o.time + ' · ' : ''}${o.method === 'delivery' ? pi('truck') + 'משלוח: ' + U.esc(o.address || '') : pi('bag') + 'איסוף עצמי'}${o.allergies ? ` · <b>${pi('alert')}רגישויות: ${U.esc(o.allergies)}</b>` : ''}${o.createdTs && o.source === 'טופס הזמנה' ? ` · <span class="muted">נשלחה ${A.sentAt(o, true)}</span>` : ''}</div>
             <ul class="items">${o.items.map(i => `<li>${U.fmt(i.qty)} × <b>${U.esc(i.name)}</b> ${i.unitPrice ? `<span class="muted">(${U.money(i.unitPrice)}/יח׳ · סה״כ ${U.money(i.qty * i.unitPrice)})</span>` : ''}${i.description ? `<div class="desc">${U.esc(i.description)}</div>` : ''}</li>`).join('')}</ul>
             ${o.notes ? `<div class="notes"><b>הערות:</b> ${U.esc(o.notes)}</div>` : ''}
           </article>`;
@@ -288,7 +290,7 @@
         @page { margin: 12mm; }
       </style></head>
       <body>
-        <button class="print-btn" onclick="window.print()">🖨 הדפסה</button>
+        <button class="print-btn" onclick="window.print()">הדפסה</button>
         <h1>${U.esc(biz)} · סיכום שבועי</h1>
         <div class="topline">${U.fmtDate(start)} – ${U.fmtDate(end)}</div>
         <div class="summary">
@@ -423,11 +425,11 @@
             const c = C.findCoupon(codeInput);
             couponCode = origCoupon.raw;
             couponDiscount = Math.abs(subtotal - origCoupon.subtotal) < 0.005 || !c ? Math.min(origCoupon.discount, subtotal) : C.couponDiscountFor(c, subtotal);
-            setMsg(`✓ הנחה ${U.money(couponDiscount)}`, true);
+            setMsg(`הנחה ${U.money(couponDiscount)}`, true);
           } else if (codeInput) {
             const res = C.validateCoupon(codeInput, subtotal, (o && o.createdAt) || U.today(), v.phone, { excludeOrderId: o && o.id });
-            if (res.ok) { couponDiscount = res.discount; couponCode = res.coupon.code; setMsg(`✓ הנחה ${U.money(res.discount)}`, true); }
-            else { couponErr = res.reason; setMsg('⚠ ' + res.reason, false); }
+            if (res.ok) { couponDiscount = res.discount; couponCode = res.coupon.code; setMsg(`הנחה ${U.money(res.discount)}`, true); }
+            else { couponErr = res.reason; setMsg(res.reason, false); }
           } else setMsg('', true);
           d.couponCode = couponCode; d.couponDiscount = couponDiscount; d.couponErr = couponErr;
           const t = C.orderTotals({ items: its, discount: v.discount, couponDiscount, method, deliveryFee: v.deliveryFee, paid: v.paid });

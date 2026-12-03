@@ -4,9 +4,9 @@
   const A = root.App, U = A.util, P = A.pages = A.pages || {}, V = A.voice;
   const st = {
     clips: [], photos: [], voice: null, edit: null,
-    target: 30, style: 'calm', format: '9:16', hq: false, title: '', description: '', cta: 'להזמנות — הקישור בפרופיל 🤎',
+    target: 30, style: 'calm', format: '9:16', hq: false, title: '', description: '', cta: 'להזמנות — הקישור בפרופיל',
     music: 'auto', keepOriginal: null, customMusic: null, result: null, rendering: false, autoSpeed: true,
-    ad: { product: '', headline: '', offer: '', deadline: null, cta: 'להזמנה — סרקי את הקוד 👇', qr: true }
+    ad: { product: '', headline: '', offer: '', deadline: null, cta: 'להזמנה — סורקים את הקוד', qr: true }
   };
 
   // ---------- פרסומת ----------
@@ -32,7 +32,7 @@
     return `<div class="card"><div class="card-h"><h3>${A.icon('tag')}פרטי הפרסומת</h3></div>
       <div class="form-grid">
         ${prods.length ? `<label class="field full"><span>מילוי אוטומטי ממוצר בטופס</span><select data-ad="product">${A.opts([['', 'בחירת מוצר…'], ...prods.map(p => [p.key, `${p.name} · ${U.money(p.price)}`])], a.product)}</select></label>` : ''}
-        <label class="field full"><span>כותרת — מופיעה בפתיחה ובסיום</span><input data-ad="headline" value="${U.esc(a.headline)}" placeholder="למשל: סופגניות דובאי 🤍" maxlength="60"></label>
+        <label class="field full"><span>כותרת — מופיעה בפתיחה ובסיום</span><input data-ad="headline" value="${U.esc(a.headline)}" placeholder="למשל: סופגניות דובאי" maxlength="60"></label>
         <label class="field full"><span>מחיר או מבצע — "מדבקה" על הסרטון</span><input data-ad="offer" value="${U.esc(a.offer)}" placeholder="למשל: ₪15 לסופגנייה · 4 ב־₪55" maxlength="40"></label>
         <label class="field full"><span>עד מתי אפשר להזמין</span><input data-ad="deadline" value="${U.esc(adDl())}" placeholder="למשל: הזמנות לשישי עד חמישי ב־18:00" maxlength="60">${st.ad.deadline == null && adDl() ? '<small>חושב אוטומטית מטופס ההזמנות</small>' : ''}</label>
         <label class="field full"><span>קריאה לפעולה במסך הסיום</span><input data-ad="cta" value="${U.esc(a.cta)}" maxlength="60"></label>
@@ -85,7 +85,7 @@
   };
   const clipChips = an => {
     const sm = an && (an.summary || (A.summarizeAnalysis && A.summarizeAnalysis(an))); if (!sm) return [];
-    return [sm.cut >= 0.5 && `✂️ ${U.round(sm.cut, 1)} ש׳ נחתכים`, sm.slow && `🐢 ${sm.slow === 1 ? 'רגע שיא' : sm.slow + ' רגעי שיא'} → הילוך איטי`, sm.fast >= 2 && `⏩ ${U.round(sm.fast, 1)} ש׳ תהליך → מואץ`, an.tags.dark && 'חשוך', an.tags.shaky && 'הרבה רעידות'].filter(Boolean);
+    return [sm.cut >= 0.5 && `${U.round(sm.cut, 1)} ש׳ נחתכים`, sm.slow && `${sm.slow === 1 ? 'רגע שיא' : sm.slow + ' רגעי שיא'} → הילוך איטי`, sm.fast >= 2 && `${U.round(sm.fast, 1)} ש׳ תהליך → מואץ`, an.tags.dark && 'חשוך', an.tags.shaky && 'הרבה רעידות'].filter(Boolean);
   };
   const segLabel = s => s.photo != null ? `תמונה ${s.photo + 1}` : s.role === 'hook' ? 'פתיחה' : s.role === 'reveal' ? 'חשיפה' : `קליף ${s.clip + 1}`;
 
@@ -108,13 +108,13 @@
   /* ---------- כרטיסים ---------- */
   const clipsCard = (plan, total) => `<div class="card"><div class="card-h"><h3>${A.icon('play')}1. הקליפים שלך</h3><span class="small muted">${st.clips.length ? `${st.clips.length} קליפים · ${fmtDur(total)}` : ''}</span></div>
       <label class="btn" style="width:100%">${A.icon('upload')}הוספת קליפים מהגלריה / צילום<input type="file" accept="video/*" multiple data-files hidden></label>
-      <p class="small muted" style="margin:8px 0 0">סדר הקליפים = סדר הסיפור. סמני ⭐ על הקליף של המוצר המוגמר — ממנו נפתח ונסיים.</p>
+      <p class="small muted" style="margin:8px 0 0">סדר הקליפים = סדר הסיפור. סמני ${A.icon('star', 'inl')} על הקליף של המוצר המוגמר — ממנו נפתח ונסיים.</p>
       ${st.analyzing ? `<div class="small muted" style="margin:8px 0;padding:8px 10px;background:var(--sand-2);border-radius:8px" data-analyzer>צופה בקליפים — מזהה פעולה, רגעי שיא, תהליכים ארוכים, זמן מת ורעידות</div>` : ''}
       <div id="clipList" style="margin-top:10px">${st.clips.map((c, k) => {
         const an = c.analysis, tags = clipChips(an);
         return `<div class="list-item" data-k="${k}">
         <div style="width:54px;height:72px;border-radius:8px;overflow:hidden;background:var(--sand);flex:none;position:relative">${c.thumb ? `<img src="${c.thumb}" alt="" style="width:100%;height:100%;object-fit:cover">` : ''}${an ? `<span style="position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.6);color:#fff;font-size:.65rem;padding:1px 4px;border-radius:4px">${Math.round(an.avgQuality * 100)}</span>` : ''}</div>
-        <div class="main"><div class="t">${k + 1}. ${fmtDur(c.duration)} ${c.hero ? '<span class="badge brown">⭐ מוצר מוגמר</span>' : ''}</div>
+        <div class="main"><div class="t">${k + 1}. ${fmtDur(c.duration)} ${c.hero ? `<span class="badge brown">${A.icon('star', 'inl')}מוצר מוגמר</span>` : ''}</div>
           ${tags.length ? `<div class="small muted" style="margin-top:2px">${tags.map(t => `<span class="chip" style="font-size:.72rem;padding:1px 6px;margin:0 2px">${t}</span>`).join('')}</div>` : ''}
           ${timeline(c, k, plan)}
           <input data-cap="${k}" value="${U.esc(c.caption)}" placeholder="${st.style === 'recipe' ? `כיתוב לשלב (ברירת מחדל: שלב ${k + 1})` : 'כיתוב (לא חובה)'}" style="min-height:34px;padding:5px 9px;margin-top:4px"></div>
@@ -135,11 +135,11 @@
 
   const voiceCard = () => {
     const v = st.voice;
-    if (!v) return `<div class="card"><div class="card-h"><h3>🎙️ קריינות וכתוביות</h3></div>
-      <div class="row">${V.canRecord() ? `<button class="btn" data-act="rec">🎙️ הקלטה עכשיו</button>` : ''}<label class="btn soft">${A.icon('upload')}קובץ שמע / סרטון עם דיבור<input type="file" accept="audio/*,video/*" data-voicefile hidden></label></div>
+    if (!v) return `<div class="card"><div class="card-h"><h3>${A.icon('mic')}קריינות וכתוביות</h3></div>
+      <div class="row">${V.canRecord() ? `<button class="btn" data-act="rec">${A.icon('mic')}הקלטה עכשיו</button>` : ''}<label class="btn soft">${A.icon('upload')}קובץ שמע / סרטון עם דיבור<input type="file" accept="audio/*,video/*" data-voicefile hidden></label></div>
       <p class="small muted" style="margin:8px 0 0">מספרים על המוצר במילים שלך — והקול נכנס לסרטון, עם כתוביות שהמילה שנאמרת בהן מודגשת. ${V.canRecognize() ? 'בזמן ההקלטה המערכת כותבת את מה שאמרת, ואת כל זה אפשר לתקן אחר כך.' : 'אחרי ההקלטה כותבים או מדביקים את הטקסט, והתזמון של כל מילה מחושב לפי הקול.'}</p></div>`;
     const look = lookKey(), nWords = V.flatten(v.lines).length;
-    return `<div class="card"><div class="card-h"><h3>🎙️ קריינות וכתוביות</h3><button class="icon-btn" data-act="voDel" aria-label="הסרת הקריינות">${A.icon('trash')}</button></div>
+    return `<div class="card"><div class="card-h"><h3>${A.icon('mic')}קריינות וכתוביות</h3><button class="icon-btn" data-act="voDel" aria-label="הסרת הקריינות">${A.icon('trash')}</button></div>
       <audio controls src="${v.url}" style="width:100%"></audio>
       <div class="small muted" style="margin:4px 0 10px">${U.esc(v.name)} · ${fmtDur(v.duration)}${voiceEnd() + 1.2 > st.target ? ` · <b>הסרטון יתארך ל־${effTarget()} ש׳ כדי שכל ההקלטה תיכנס</b>` : ''}</div>
       <div class="form-grid">
@@ -155,7 +155,7 @@
           <p class="small" style="margin:6px 0 8px;background:var(--sand-2);padding:8px 10px;border-radius:8px;line-height:1.7">${U.esc(v.lines.slice(0, 3).map(l => l.words.map(w => w.w).join(' ')).join(' / '))}${v.lines.length > 3 ? ' …' : ''}</p>
           <button class="btn sm" data-act="caps">${A.icon('edit')}עריכת הכתוביות והתזמון</button>`
         : `<label class="field"><span>מה נאמר בהקלטה? (כתבי או הדביקי — התזמון יחושב לפי הקול)</span><textarea rows="3" data-votext placeholder="למשל: הסופגניות של השבוע — בצק בריוש אוורירי, מילוי פיסטוק אמיתי…">${U.esc(v.text || '')}</textarea></label>
-          <div class="row" style="margin-top:6px"><button class="btn sm" data-act="voBuild">יצירת כתוביות</button>${V.canTranscribeFile() && v.buffer ? `<button class="btn sm soft" data-act="voAuto">🪄 תמלול אוטומטי</button>` : ''}</div>
+          <div class="row" style="margin-top:6px"><button class="btn sm" data-act="voBuild">יצירת כתוביות</button>${V.canTranscribeFile() && v.buffer ? `<button class="btn sm soft" data-act="voAuto">${A.icon('wand')}תמלול אוטומטי</button>` : ''}</div>
           ${v.noRecog ? '<p class="small muted" style="margin:6px 0 0">הדפדפן הזה לא כתב את הדיבור בזמן ההקלטה — אפשר לכתוב את הטקסט כאן.</p>' : ''}`}
       </div></div>`;
   };
@@ -164,7 +164,7 @@
     const S = A.VIDEO_STYLES[st.style], has = st.clips.length || st.photos.length;
     return `<div class="card">
       ${st.edit ? `<div class="notice section" style="margin:0 0 10px">${A.icon('edit')}<div><b>העריכה הידנית שלך פעילה.</b> שינוי סגנון, אורך או תיאור לא ישנה אותה. <button class="fp-link" data-act="unedit">חזרה לעריכה האוטומטית</button></div></div>` : ''}
-      ${plan && plan.segments.length ? `<p class="small" style="margin:0 0 10px">${plan.segments.length} חיתוכים · ${fmtDur(plan.total)} · ${S.name}${mu ? ' · ' + U.esc(mu.title) : ''}${st.voice ? ' · 🎙️ קריינות' : ''}${!st.edit && total && total < st.target * 0.6 ? ` <span class="badge warn">מעט חומר מצולם</span>` : ''}</p>
+      ${plan && plan.segments.length ? `<p class="small" style="margin:0 0 10px">${plan.segments.length} חיתוכים · ${fmtDur(plan.total)} · ${S.name}${mu ? ' · ' + U.esc(mu.title) : ''}${st.voice ? ' · קריינות' : ''}${!st.edit && total && total < st.target * 0.6 ? ` <span class="badge warn">מעט חומר מצולם</span>` : ''}</p>
         ${!st.edit && (plan.hookText || Object.values(plan.hints || {}).some(Boolean)) ? `<p class="small muted" style="margin:0 0 10px">העורך קלט מהתיאור:${plan.hookText ? ` הוק → "${U.esc(plan.hookText)}"` : ''}${plan.hints?.product ? ' · חשיפה ארוכה' : ''}${plan.hints?.quick ? ' · קצב מהיר' : ''}${plan.hints?.closeup ? ' · דגש על קלוז-אפ' : ''}${plan.hints?.action ? ' · דגש על תהליך' : ''}${plan.hints?.asmr ? ' · שמור צליל מקורי' : ''}${plan.hints?.slow ? ' · יותר הילוך איטי' : ''}${plan.hints?.fast ? ' · תהליכים מואצים' : ''}</p>` : ''}
         ${!st.edit && plan.summary && plan.summary.shortBy > 0.5 ? `<div class="notice section" style="margin:0 0 10px">${A.icon('alert')}<div>אין מספיק צילומים טובים ל־${effTarget()} שניות — במקום למלא בקטעים חוזרים או מתים, הסרטון ייצא <b>${fmtDur(plan.total)}</b>. כדי להגיע לאורך המלא הוסיפי עוד ${Math.ceil(plan.summary.shortBy)} שניות של צילום, או בחרי אורך קצר יותר.</div></div>` : ''}
         <details class="vt-plan"><summary class="small"><b>${st.edit ? 'החיתוכים שלך' : 'מה העורכת החליטה'}</b>${plan.summary && plan.summary.slow ? ` · ${plan.summary.slow} בהילוך איטי` : ''}${plan.summary && plan.summary.fast ? ` · ${plan.summary.fast} מואצים` : ''}</summary>
@@ -331,7 +331,7 @@
     const text = (phrases || []).map(p => p.text).join(' ').trim();
     st.voice = { url: URL.createObjectURL(blob), name, duration: info.duration, segs: info.segs, buffer: info.buffer, phrases: phrases || [], text, lines: [], offset: 0, vol: 1, look: 'auto', pos: 'bottom', show: true, noRecog: !!recognized && !text };
     if (text) st.voice.lines = V.build(text, info.segs, info.duration, phrases, lookKey());
-    A.toast(text ? 'ההקלטה והכתוביות מוכנות 🎙️' : 'ההקלטה נוספה'); A.refresh();
+    A.toast(text ? 'ההקלטה והכתוביות מוכנות' : 'ההקלטה נוספה'); A.refresh();
   }
   // בחלק מהטלפונים זיהוי הדיבור והמקליט "רבים" על המיקרופון — אם הקלטה יצאה שקטה, ההקלטה הבאה תהיה בלי זיהוי
   let recognizeNext = true;
@@ -344,7 +344,7 @@
         <div class="time-bar" style="height:10px;margin:10px 0"><i id="recLvl" style="width:0;background:var(--ok);transition:width .08s"></i></div>
         <div id="recText" class="small" style="min-height:3.2em;text-align:start;background:var(--sand-2);border-radius:10px;padding:10px;line-height:1.7">מדברים בקצב רגיל, בחדר שקט, הטלפון קרוב לפה. אפשר להקליט ארוך — הסרטון יתארך לפי ההקלטה.</div>
         ${canRec ? `<label class="row small" style="gap:8px;margin-top:10px;justify-content:center"><input type="checkbox" id="recRecog" ${recognizeNext ? 'checked' : ''}> לכתוב בזמן ההקלטה את מה שאני אומרת</label>` : ''}</div>`,
-      foot: `<button class="btn" data-go>🎙️ התחלת הקלטה</button><button class="btn ghost" data-close>ביטול</button>`,
+      foot: `<button class="btn" data-go>${A.icon('mic')}התחלת הקלטה</button><button class="btn ghost" data-close>ביטול</button>`,
       onMount: w => {
         const go = w.querySelector('[data-go]');
         go.onclick = async () => {
@@ -363,7 +363,7 @@
           document.getElementById('recDot').hidden = false;
           const tx = document.getElementById('recText'); if (tx) tx.textContent = recognize ? 'מקליטה — מה שתגידי ייכתב כאן' : 'מקליטה…';
           t0 = performance.now(); iv = setInterval(() => { const s = (performance.now() - t0) / 1000, el = document.getElementById('recTime'); if (el) el.textContent = `${Math.floor(s / 60)}:${U.pad(Math.floor(s % 60))}`; }, 250);
-          go.disabled = false; go.textContent = '⏹ סיום הקלטה';
+          go.disabled = false; go.innerHTML = A.icon('stop') + 'סיום הקלטה';
         };
       },
       onClose: () => { closed = true; clearInterval(iv); if (ctl && !done) { done = true; ctl.stop().catch(() => { }); } }
@@ -375,10 +375,10 @@
     try {
       const phrases = await V.transcribe(v.buffer, p => { btn.textContent = `מתמללת… ${Math.round(p * 100)}%`; }, sig);
       const text = phrases.map(p => p.text).join(' ').trim();
-      if (!text) { A.toast('לא זוהה דיבור בקובץ — אפשר לכתוב את הטקסט'); btn.disabled = false; btn.textContent = '🪄 תמלול אוטומטי'; return; }
+      if (!text) { A.toast('לא זוהה דיבור בקובץ — אפשר לכתוב את הטקסט'); btn.disabled = false; btn.innerHTML = A.icon('wand') + 'תמלול אוטומטי'; return; }
       v.phrases = phrases; v.text = text; v.lines = V.build(text, v.segs, v.duration, phrases, lookKey());
       A.toast('התמלול מוכן — כדאי לעבור על הכתוביות ולתקן מילים אם צריך'); A.refresh();
-    } catch (e) { console.warn(e); A.toast('התמלול האוטומטי לא עבד בדפדפן הזה — אפשר לכתוב את הטקסט'); btn.disabled = false; btn.textContent = '🪄 תמלול אוטומטי'; }
+    } catch (e) { console.warn(e); A.toast('התמלול האוטומטי לא עבד בדפדפן הזה — אפשר לכתוב את הטקסט'); btn.disabled = false; btn.innerHTML = A.icon('wand') + 'תמלול אוטומטי'; }
   }
 
   /* ---------- עריכת כתוביות ---------- */
@@ -580,7 +580,7 @@
       if (!out) { A.toast('העריכה בוטלה'); return; }
       if (st.result) URL.revokeObjectURL(st.result.url);
       st.result = Object.assign(out, { url: URL.createObjectURL(out.blob), duration: plan.total });
-      A.closeModal(); A.refresh(); root.scrollTo({ top: 0, behavior: 'smooth' }); A.toast('הסרטון מוכן 🎬');
+      A.closeModal(); A.refresh(); root.scrollTo({ top: 0, behavior: 'smooth' }); A.toast('הסרטון מוכן');
     } catch (err) {
       st.rendering = false; console.error(err); A.closeModal(); A.toast('העריכה נכשלה: ' + (err.message || 'שגיאה') + '. נסי קליפים קצרים יותר או איכות רגילה.');
     }

@@ -84,7 +84,7 @@
   function notify(list) {
     const x = list[0];
     const msg = list.length === 1 ? `משוב חדש${x.name ? ' מ' + x.name : ''}${x.rating ? ' · ' + stars(x.rating) : ''}` : `${list.length} משובים חדשים`;
-    A.toast('💬 ' + msg);
+    A.toast(msg);
     try { if (root.Notification && Notification.permission === 'granted') new Notification('על הגשר', { body: msg, icon: 'assets/icon.png' }); } catch (e) { }
     if (!document.getElementById('modal').open) A.refresh(); else A.updateBadges && A.updateBadges();
   }
@@ -147,7 +147,7 @@
     const qr = await loadImg(await FB.qrDataUrl(FB.link(), 640)), qs = 560, qx = (W - qs) / 2, qy = 600;
     x.fillStyle = '#fff'; rr(x, qx - 30, qy - 30, qs + 60, qs + 60, 36); x.fill();
     x.drawImage(qr, qx, qy, qs, qs);
-    x.fillStyle = '#8c5f3f'; x.font = '700 40px Assistant, sans-serif'; x.fillText(`תודה שבחרת ב${A.state.settings.businessName || 'על הגשר'} 🤍`, W / 2, H - 110);
+    x.fillStyle = '#8c5f3f'; x.font = '700 40px Assistant, sans-serif'; x.fillText(`תודה שבחרת ב${A.state.settings.businessName || 'על הגשר'}`, W / 2, H - 110);
     return c;
   };
   function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
@@ -170,7 +170,7 @@
       p { margin: .5mm 0 1.5mm; font-size: 9.5pt; color: #745a49; } .qr { width: 33mm; height: 33mm; } small { font-size: 8pt; color: #8c5f3f; margin-top: 1mm; }
       .bar { position: fixed; top: 12px; left: 12px; } .bar button { background: #4a2a16; color: #fff8ef; border: 0; padding: 10px 18px; border-radius: 10px; font: inherit; cursor: pointer; }
       @media print { .bar { display: none; } }
-    </style></head><body><div class="bar"><button onclick="window.print()">🖨 הדפסה</button></div><div class="g">${card.repeat(8)}</div></body></html>`);
+    </style></head><body><div class="bar"><button onclick="window.print()">הדפסה</button></div><div class="g">${card.repeat(8)}</div></body></html>`);
     w.document.close();
     setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 800);
   }
@@ -198,7 +198,7 @@
           <div class="card kpi"><div class="lbl">דירוג ממוצע</div><div class="val">${ins.rated ? ins.overall.toFixed(1) : '—'} <span class="fb-star">★</span></div><div class="sub">${ins.rated} דירוגים${ins.trend != null ? ` · ${ins.trend >= 0 ? '▲' : '▼'} ${Math.abs(ins.trend).toFixed(1)} מהחודש הקודם` : ''}</div></div>
           <div class="card kpi"><div class="lbl">משובים</div><div class="val">${ins.n}</div><div class="sub">${ins.withPhotos} עם תמונות</div></div>
           <div class="card kpi"><div class="lbl">מרוצות (4–5 כוכבים)</div><div class="val">${ins.rated ? U.pct(ins.happy) : '—'}</div></div>
-          <div class="card kpi ${ins.care ? 'fb-alert' : ''}"><div class="lbl">דורש טיפול</div><div class="val">${ins.care}</div><div class="sub">${ins.care ? 'דירוג נמוך שעוד לא טופל' : 'הכול מטופל 🤍'}</div></div>
+          <div class="card kpi ${ins.care ? 'fb-alert' : ''}"><div class="lbl">דורש טיפול</div><div class="val">${ins.care}</div><div class="sub">${ins.care ? 'דירוג נמוך שעוד לא טופל' : 'הכול מטופל'}</div></div>
         </div>${insightsCard(ins)}` : ''}
         <div class="card section">
           <div class="card-h"><h3>${A.icon('msg')}התשובות</h3>${all.length ? `<button class="btn sm ghost" data-act="csv">${A.icon('download')}ייצוא לאקסל</button>` : ''}</div>
@@ -220,7 +220,7 @@
 
   function shareCard(f, b) {
     const link = FB.link();
-    const wa = `היי! 🤍 נשמח לשמוע איך היה — פחות מדקה:\n${link}`;
+    const wa = `היי! נשמח לשמוע איך היה — פחות מדקה:\n${link}`;
     return `<div class="card section">
       <div class="card-h"><h3>${A.icon('star')}טופס המשוב</h3><label class="switch-row"><span class="switch"><input type="checkbox" data-act="onoff" ${b.on ? 'checked' : ''}><i></i></span><b>${b.on ? 'פתוח' : 'סגור'}</b></label></div>
       <div class="fp-top">
@@ -301,7 +301,7 @@
     if (t.dataset.note) return openNote(byId(t.dataset.note));
     if (t.dataset.quote) {
       const x = byId(t.dataset.quote), txt = x.answers.filter(a => a.type === 'text').map(a => a.value).join(' ');
-      return A.copy(`״${txt}״${x.name ? ` — ${x.name.split(' ')[0]}` : ''}${x.rating ? ' ' + '⭐'.repeat(x.rating) : ''}`).then(() => A.toast('ההמלצה הועתקה — אפשר להדביק בסטורי'));
+      return A.copy(`״${txt}״${x.name ? ` — ${x.name.split(' ')[0]}` : ''}${x.rating ? ' ' + '★'.repeat(x.rating) : ''}`).then(() => A.toast('ההמלצה הועתקה — אפשר להדביק בסטורי'));
     }
     if (t.dataset.zoom) {
       const x = byId(t.dataset.zoom), arr = await FB.photosOf(x).catch(() => []), s = arr[+t.dataset.i]; if (!s) return;

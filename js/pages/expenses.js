@@ -69,7 +69,7 @@
           <div class="card"><div class="card-h"><h3>${A.icon('trend')}נקודת איזון</h3></div>
             ${need != null ? `<p style="margin:0 0 8px">כדי לכסות את ההוצאות של ${ymLabel(ym)} (${U.money(p.fixed + p.other, 0)}) צריך כ־<b>${need}</b> הזמנות.</p>
               <div class="time-bar" style="height:10px"><i style="width:${pct * 100}%;background:${pct >= 1 ? 'var(--ok)' : 'var(--caramel)'}"></i></div>
-              <p class="small muted" style="margin:8px 0 0">${p.orders >= need ? `✓ עברת את נקודת האיזון — כל הזמנה נוספת היא רווח (בממוצע ${U.money(gpo, 0)}).` : `עד עכשיו ${p.orders} הזמנות · חסרות עוד ${need - p.orders}. רווח גולמי ממוצע להזמנה: ${U.money(gpo, 0)}.`}</p>`
+              <p class="small muted" style="margin:8px 0 0">${p.orders >= need ? `${A.icon('check', 'inl')} עברת את נקודת האיזון — כל הזמנה נוספת היא רווח (בממוצע ${U.money(gpo, 0)}).` : `עד עכשיו ${p.orders} הזמנות · חסרות עוד ${need - p.orders}. רווח גולמי ממוצע להזמנה: ${U.money(gpo, 0)}.`}</p>`
               : `<p class="muted" style="margin:0">${p.fixed + p.other > 0 ? 'אחרי ההזמנות הראשונות אחשב כמה הזמנות צריך בחודש כדי לכסות את ההוצאות.' : 'הוסיפי הוצאות קבועות — ואחשב כמה הזמנות צריך בחודש כדי לכסות אותן.'}</p>`}
           </div>
           ${insights(p, s)}
@@ -135,7 +135,7 @@
         <label class="field"><span>תאריך</span><input type="date" name="date" value="${d.date}"></label>
         <label class="field full"><span>קטגוריה</span><select name="category">${A.opts(A.EXPENSE_CATS, d.category)}</select></label>
         <label class="field full"><span>תיאור</span><input name="desc" value="${U.esc(d.desc)}" placeholder="למשל: מיקסר / קניות בסיטונאי"></label>
-        ${d.receipt ? `<div class="field full"><span>פריטים בקבלה</span><div class="small">${(d.items || []).map(i => `${U.esc(i.text || (C.ing(i.ingId) || {}).name || '')} · ${U.fmt(i.qty)} ${U.esc(i.unit === 'unit' ? 'יח׳' : A.UNITS[i.unit] || '')} · ${U.money(i.price)}${i.ingId ? ' ✓' : ''}`).join('<br>')}</div>${d.image ? `<img src="${A.safeImg(d.image)}" alt="הקבלה" style="max-width:100%;max-height:260px;border-radius:8px;margin-top:8px">` : ''}<small>מחיקת הקבלה מבטלת גם את עדכון המלאי והמחירים.</small></div>` : ''}
+        ${d.receipt ? `<div class="field full"><span>פריטים בקבלה</span><div class="small">${(d.items || []).map(i => `${U.esc(i.text || (C.ing(i.ingId) || {}).name || '')} · ${U.fmt(i.qty)} ${U.esc(i.unit === 'unit' ? 'יח׳' : A.UNITS[i.unit] || '')} · ${U.money(i.price)}${i.ingId ? ' ' + A.icon('check', 'inl') : ''}`).join('<br>')}</div>${d.image ? `<img src="${A.safeImg(d.image)}" alt="הקבלה" style="max-width:100%;max-height:260px;border-radius:8px;margin-top:8px">` : ''}<small>מחיקת הקבלה מבטלת גם את עדכון המלאי והמחירים.</small></div>` : ''}
         <label class="field full"><span>פריסה לחודשים (לקנייה גדולה)</span><input type="number" min="0" max="60" step="1" name="amortize" value="${d.amortize || ''}" placeholder="למשל 12 — ריק = הוצאה רגילה"><small>מיקסר ב־1,200 ₪ בפריסה ל־12 = 100 ₪ בכל חודש ברווח והפסד.</small></label></div>`,
       foot: `<button class="btn" data-save>${A.icon('check')}שמירה</button><button class="btn ghost" data-close>ביטול</button><span class="spacer"></span>${x ? `<button class="btn danger" data-del aria-label="מחיקה">${A.icon('trash')}</button>` : ''}`,
       onMount(w) {

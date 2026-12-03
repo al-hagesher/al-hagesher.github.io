@@ -44,7 +44,15 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
     cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
     cloud: '<path d="M17.5 19H7a5 5 0 1 1 1.1-9.9A6 6 0 0 1 19.6 11a4 4 0 0 1-2.1 8z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    mic: '<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>',
+    wand: '<path d="m3 21 11-11M14.5 4V2M14.5 12v-2M9.5 7h2M17.5 7h2M17 4.5 18.2 3.3M17 9.5l1.2 1.2M12 4.5 10.8 3.3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
+    hourglass: '<path d="M6 2.5h12M6 21.5h12M7.5 2.5v3.6a3 3 0 0 0 .9 2.1L12 12l3.6-3.8a3 3 0 0 0 .9-2.1V2.5M7.5 21.5v-3.6a3 3 0 0 1 .9-2.1L12 12l3.6 3.8a3 3 0 0 1 .9 2.1v3.6"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.6-2.8 2.6M12 17h.01"/>',
+    cake: '<path d="M4 21v-7.5A1.5 1.5 0 0 1 5.5 12h13a1.5 1.5 0 0 1 1.5 1.5V21M4 16.5c1.3 1 2.7 1 4 0s2.7-1 4 0 2.7 1 4 0 2.7-1 4 0M2.5 21h19M8 12V9M12 12V9M16 12V9"/><path d="M8 6.5c.8-.8.8-1.7 0-2.5M12 6.5c.8-.8.8-1.7 0-2.5M16 6.5c.8-.8.8-1.7 0-2.5"/>',
+    bag: '<path d="M6 7h12l1.2 13a1 1 0 0 1-1 1.1H5.8a1 1 0 0 1-1-1.1z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'
   };
   // רק תמונות מקומיות/https/data:image — מונע הזרקת קוד דרך שדה התמונה (למשל מגיבוי מזויף)
   A.safeImg = s => /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$|https:\/\/|assets\/)/i.test(String(s || '')) ? U.esc(String(s)) : '';
@@ -273,7 +281,7 @@
   A.startTimer = (minutes, label) => {
     timers.push({ id: U.uid(), end: Date.now() + minutes * 60000, label, rang: false });
     if (!tick) tick = setInterval(() => {
-      timers.forEach(t => { if (!t.rang && Date.now() >= t.end) { t.rang = true; beep(); A.toast('⏰ ' + t.label + ' — הזמן נגמר'); } });
+      timers.forEach(t => { if (!t.rang && Date.now() >= t.end) { t.rang = true; beep(); A.toast(t.label + ' — הזמן נגמר'); } });
       renderTimers(); if (!timers.length) { clearInterval(tick); tick = null; }
     }, 1000);
     renderTimers(); A.toast('טיימר הופעל: ' + label);

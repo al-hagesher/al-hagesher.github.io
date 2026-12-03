@@ -72,7 +72,7 @@
           ${toBuy.length ? `<div class="table-wrap"><table><thead><tr><th>מצרך</th><th class="n">צריך</th><th class="n">במלאי</th><th class="n">לקנות</th></tr></thead><tbody>
             ${toBuy.map(s => `<tr><td>${U.esc(s.ing.name)}</td><td class="n">${fmtNeed(s.need, s.ing)}</td><td class="n muted">${fmtNeed(s.stock, s.ing)}</td><td class="n"><b>${s.pkgs}</b> × ${U.fmt(s.ing.pkgSize)} ${A.PKG_UNITS[s.ing.pkgUnit]}<div class="small muted">${s.buyCost ? U.money(s.buyCost) : ''}</div></td></tr>`).join('')}
           </tbody></table></div>
-          <div class="row no-print" style="margin-top:12px"><button class="btn sm ghost" data-act="copyList">${A.icon('copy')}העתקת הרשימה</button></div>` : '<p class="muted">יש מספיק מכל המצרכים במלאי 👌 (או שלא הוזן מלאי במחסן)</p>'}
+          <div class="row no-print" style="margin-top:12px"><button class="btn sm ghost" data-act="copyList">${A.icon('copy')}העתקת הרשימה</button></div>` : '<p class="muted">יש מספיק מכל המצרכים במלאי (או שלא הוזן מלאי במחסן)</p>'}
           <details style="margin-top:12px"><summary class="small" style="cursor:pointer">כל המצרכים הדרושים (${pr.shopping.length}) · עלות שימוש ${U.money(pr.totalUseCost)}</summary>
             <table style="margin-top:8px"><tbody>${pr.shopping.map(s => `<tr><td>${U.esc(s.ing.name)}</td><td class="n">${fmtNeed(s.need, s.ing)}</td></tr>`).join('')}</tbody></table></details>
           <div class="row no-print" style="margin-top:12px"><button class="btn sm soft" data-act="deduct">${A.icon('box')}הורדת הכמויות מהמלאי</button></div>

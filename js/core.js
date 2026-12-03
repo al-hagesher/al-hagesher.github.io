@@ -138,8 +138,8 @@
   });
   // טופס משוב ללקוחות (QR על ההזמנות). שאלת הדירוג הראשונה היא הדירוג הכללי.
   A.feedbackDefaults = () => ({
-    on: true, title: 'איך היה? 🤍', intro: 'נשמח לשמוע — זה לוקח פחות מדקה, וכל תשובה עוזרת לנו להשתפר.',
-    thanks: 'תודה רבה! קראנו כל מילה 🤍', reviewLink: '', photos: true,
+    on: true, title: 'איך היה?', intro: 'נשמח לשמוע — זה לוקח פחות מדקה, וכל תשובה עוזרת לנו להשתפר.',
+    thanks: 'תודה רבה! קראנו כל מילה', reviewLink: '', photos: true,
     questions: [
       { id: 'q1', type: 'rating', label: 'איך היה בסך הכול?', required: true },
       { id: 'q2', type: 'rating', label: 'הטעם' },

@@ -39,16 +39,21 @@
     .gift .cptag { background: var(--paper); }
     .gift.bad { background: var(--paper); color: var(--muted); border-color: var(--line-2); }
     .gift.bad b { color: var(--bad); font-size: .93rem; }
-    .stockbar { background: var(--paper); border: 1px solid var(--line-2); border-radius: 14px; padding: 10px 14px 12px; margin: 14px auto 0; max-width: 500px; text-align: start; }
-    .stockbar .st-day { font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
-    .stockbar .st-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; color: var(--brown); }
-    .stockbar .st-top span { font-size: .82rem; color: var(--muted); }
-    .stockbar .st-track { height: 10px; border-radius: 99px; background: var(--sand); overflow: hidden; margin-top: 8px; }
-    .stockbar .st-track i { display: block; height: 100%; border-radius: 99px; background: var(--caramel); transition: width .6s ease; }
+    .stockbar { background: linear-gradient(180deg, var(--paper), var(--sand-2)); border: 1px solid var(--line-2); border-radius: 18px; padding: 12px 16px 12px; margin: 16px auto 0; max-width: 460px; text-align: center; box-shadow: 0 6px 18px rgba(74, 42, 22, .08); }
+    .stockbar .st-day { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--brown-2); background: var(--paper); border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 12px; margin-bottom: 6px; }
+    .stockbar .st-txt { font-size: 1.05rem; font-weight: 700; color: var(--brown); line-height: 1.5; }
+    .stockbar .st-n { display: inline-block; min-width: 1.6em; padding: 0 .3em; margin: 0 .15em; font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1; vertical-align: -.18em; color: var(--caramel); }
+    .stockbar .st-track { height: 8px; border-radius: 99px; background: var(--sand); overflow: hidden; margin: 8px 0 0; }
+    .stockbar .st-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--caramel), var(--brown-3)); transition: width .6s ease; }
+    .stockbar .st-sub { font-size: .8rem; color: var(--muted); margin-top: 6px; }
     .stockbar.low { border-color: var(--bad); background: var(--bad-bg); }
-    .stockbar.low .st-top, .stockbar.low .st-top span { color: var(--bad); }
+    .stockbar.low .st-txt, .stockbar.low .st-n, .stockbar.low .st-sub { color: var(--bad); }
     .stockbar.low .st-track i { background: var(--bad); }
-    .stockbar.out { display: flex; flex-direction: column; gap: 2px; text-align: center; background: var(--sand-2); color: var(--brown); }
+    .stockbar.out { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--sand-2); color: var(--brown); }
+    .dchip small.left { color: var(--caramel); font-weight: 800; }
+    .dchip.on small.left { color: var(--cream); }
+    .step button.cap { opacity: .4; }
+    .step button.add.cap { background: var(--sand); color: var(--muted); border-color: var(--line-2); }
     .daysnote { display: flex; gap: 10px; align-items: flex-start; justify-content: center; text-align: start; background: var(--sand-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 10px 14px; margin: 14px auto 0; max-width: 500px; color: var(--brown); font-weight: 700; line-height: 1.5; white-space: pre-line; }
     .note.deadline { color: var(--brown-2); font-weight: 600; margin: 0 0 10px; }
     .preview-banner { background: var(--brown); color: var(--cream); text-align: center; font-size: .85rem; font-weight: 600; padding: 6px 10px; border-radius: 10px; margin-bottom: 8px; }
@@ -232,6 +237,6 @@
     <header><img src="assets/logo-brown.png" alt="על הגשר — מאפים, מתוקים ומעבר" width="132" height="119"></header>
     <main id="app"><div class="loader" role="status" aria-label="טוען"></div></main>
   </div>
-  <script src="js/order.js?v=202612032300"></script>
+  <script src="js/order.js?v=202612032330"></script>
 </body>
 </html>

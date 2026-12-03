@@ -113,7 +113,9 @@
   const stockLeft = () => cfg.stockLeft == null ? stockTotal() : Math.max(0, Math.round(+cfg.stockLeft));
   // מלאי לתאריך מסירה מסוים (למשל שישי הזה) — המגבלה רק על היום הזה; בלי תאריך — על כל הימים
   const stockDate = () => /^\d{4}-\d{2}-\d{2}$/.test(String((cfg.stock && cfg.stock.date) || '')) ? cfg.stock.date : '';
-  const stockFor = d => stockOn() && (!stockDate() || d === stockDate());
+  // המגבלה חלה כשנבחר יום המלאי — וגם כשעוד לא נבחר יום (כדי שלא יתמלא סל שאחר כך יידחה)
+  const stockFor = d => stockOn() && (!stockDate() || !d || d === stockDate());
+  const capped = () => stockFor(st.date) && count() >= stockLeft();
   const stockDay = () => stockDate() ? `יום ${DAYS[parse(stockDate()).getDay()]} ${fmtD(stockDate())}` : '';
   const stockWord = () => String((cfg.stock && cfg.stock.word) || cfg.minItemsWord || '').trim() || 'יחידות';
   // הטקסטים נכתבים בהגדרות הטופס באפליקציה: {n} = כמה נשארו, {p} = אחוז
@@ -122,11 +124,13 @@
   function drawStock() {
     const box = $('#stock'); if (!box || !stockOn()) return;
     const s = cfg.stock, left = stockLeft(), total = stockTotal(), pct = Math.round(left / total * 100);
-    const dayTag = stockDay() ? `<div class="st-day">📅 ל${esc(stockDay())}</div>` : '';
+    const dayTag = stockDay() ? `<span class="st-day">📅 ${esc(stockDay())}</span>` : '';
     if (!left) { box.innerHTML = `<div class="stockbar out">${dayTag}<b>${esc(outMsg())}</b></div>`; return; }
-    const txt = stockFill(s.text || (s.show === 'percent' ? 'נשארו {p}% מהמלאי' : `נשארו {n} ${stockWord()}`), left, pct);
+    // המספר מודגש בתוך המשפט שנכתב בהגדרות
+    const tpl = String(s.text || (s.show === 'percent' ? 'נשארו {p}% מהמלאי' : `נשארו {n} ${stockWord()}`)).replace(/\{N\}|\(N\)|\(n\)/g, '{n}');
+    const txt = tpl.split('{n}').map(x => esc(stockFill(x, left, pct))).join(`<span class="st-n">${left}</span>`);
     const side = stockFill(pct <= 20 ? (s.lowText || 'כמעט נגמר!') : (s.sub || 'הזמנות עד גמר המלאי'), left, pct);
-    box.innerHTML = `<div class="stockbar ${pct <= 20 ? 'low' : ''}" role="status">${dayTag}<div class="st-top"><b>${pct <= 20 ? '🔥 ' : ''}${esc(txt)}</b><span>${esc(side)}</span></div><div class="st-track" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`;
+    box.innerHTML = `<div class="stockbar ${pct <= 20 ? 'low' : ''}" role="status">${dayTag}<div class="st-txt">${pct <= 20 ? '🔥 ' : ''}${txt}</div><div class="st-track" aria-hidden="true"><i style="width:${pct}%"></i></div>${side ? `<div class="st-sub">${esc(side)}</div>` : ''}</div>`;
   }
   // עדכון "כמה נשאר" מהשרת (כל דקה, ואחרי שליחה שנדחתה בגלל מלאי)
   async function refreshStock() {
@@ -199,8 +203,9 @@
   const KZ = { parve: 'פרווה', dairy: 'חלבי' };
   function stepper(p, o) {
     const q = cart[key(p.id, o)] || 0, nm = esc(p.name + (o ? ' ' + o : ''));
-    return `<div class="step">${q ? `<button type="button" data-d="1" data-o="${esc(o)}" aria-label="הוספת ${nm}">+</button><output aria-live="polite" aria-label="כמות">${q}</output><button type="button" data-d="-1" data-o="${esc(o)}" aria-label="הפחתת ${nm}">−</button>`
-      : `<button type="button" class="add" data-d="1" data-o="${esc(o)}" aria-label="הוספת ${nm} לסל">הוספה</button>`}</div>`;
+    const cap = capped() ? ' cap' : ''; // המלאי נגמר — הכפתור נראה כבוי (לחיצה מסבירה למה)
+    return `<div class="step">${q ? `<button type="button" class="${cap}" data-d="1" data-o="${esc(o)}" aria-label="הוספת ${nm}">+</button><output aria-live="polite" aria-label="כמות">${q}</output><button type="button" data-d="-1" data-o="${esc(o)}" aria-label="הפחתת ${nm}">−</button>`
+      : `<button type="button" class="add${cap}" data-d="1" data-o="${esc(o)}" aria-label="הוספת ${nm} לסל">${cap ? 'אזל' : 'הוספה'}</button>`}</div>`;
   }
   function prodHtml(p) {
     const q = qtyOf(p), img = safeImg(p.img), badge = q ? `<span class="qb" aria-hidden="true">${q}</span>` : '';
@@ -238,7 +243,7 @@
     if (!dates.length) { box.innerHTML = `<div class="err">אין כרגע תאריכים פנויים להזמנה.${dl ? `<br><small>${esc(dl)}.</small>` : ''}</div>`; return; }
     // כמה זמן נשאר להזמין ליום הראשון ברשימה, כשזה היום האחרון שאפשר
     const first = dates[0], c = cutMin(), soon = c !== null && first.i === (+cfg.leadDays || 0) ? c - nowMinIL() : null;
-    box.innerHTML = `${dl ? `<p class="note deadline">⏰ ${esc(dl)}${soon !== null && soon > 0 ? ` · להזמנה ליום ${DAYS[first.d.getDay()]} נשארו ${soon >= 60 ? Math.floor(soon / 60) + ' שעות' + (soon % 60 ? ' ו־' + (soon % 60) + ' דק׳' : '') : soon + ' דקות'}` : ''}</p>` : ''}<div class="dates" id="dates">${dates.map(d => `<button type="button" class="dchip ${st.date === d.s ? 'on' : ''}" aria-pressed="${st.date === d.s}" data-date="${d.s}" ${d.full ? 'disabled' : ''} aria-label="יום ${DAYS[d.d.getDay()]} ${fmtD(d.s)}${d.full ? ' — מלא' : ''}"><small>${d.i === 0 ? 'היום' : d.i === 1 ? 'מחר' : 'יום ' + DAYS[d.d.getDay()]}</small><b>${d.d.getDate()}</b><small>${d.out ? 'אזל' : d.full ? 'מלא' : MONTHS[d.d.getMonth()]}</small></button>`).join('')}</div>
+    box.innerHTML = `${dl ? `<p class="note deadline">⏰ ${esc(dl)}${soon !== null && soon > 0 ? ` · להזמנה ליום ${DAYS[first.d.getDay()]} נשארו ${soon >= 60 ? Math.floor(soon / 60) + ' שעות' + (soon % 60 ? ' ו־' + (soon % 60) + ' דק׳' : '') : soon + ' דקות'}` : ''}</p>` : ''}<div class="dates" id="dates">${dates.map(d => `<button type="button" class="dchip ${st.date === d.s ? 'on' : ''}" aria-pressed="${st.date === d.s}" data-date="${d.s}" ${d.full ? 'disabled' : ''} aria-label="יום ${DAYS[d.d.getDay()]} ${fmtD(d.s)}${d.full ? ' — מלא' : ''}"><small>${d.i === 0 ? 'היום' : d.i === 1 ? 'מחר' : 'יום ' + DAYS[d.d.getDay()]}</small><b>${d.d.getDate()}</b><small${!d.full && stockOn() && stockDate() === d.s ? ' class="left"' : ''}>${d.out ? 'אזל' : d.full ? 'מלא' : stockOn() && stockDate() === d.s ? `נשארו ${stockLeft()}` : MONTHS[d.d.getMonth()]}</small></button>`).join('')}</div>
       ${st.date && sl.length ? `<div class="lbl">שעה ${st.method === 'delivery' ? 'משוערת למשלוח' : 'לאיסוף'}</div><div class="times" id="times">${sl.map(t => `<button type="button" class="chip ${st.time === t ? 'on' : ''}" aria-pressed="${st.time === t}" data-time="${t}">${t}</button>`).join('')}</div>`
         : st.date && cfg.slotMinutes ? '<p class="note">לא נשארו שעות פנויות ביום הזה — אפשר לבחור יום אחר.</p>' : !st.date ? '<p class="note">בוחרים יום כדי לראות את השעות.</p>' : ''}`;
     const on = box.querySelector('.dchip.on'), row = $('#dates');
@@ -293,6 +298,8 @@
       <div class="toast" id="toast" role="status"></div>
       <dialog class="sheet" id="cartDlg" aria-label="הסל שלי"><div class="sh-head"><h3>הסל שלי</h3><button type="button" class="x" data-shclose aria-label="סגירה">✕</button></div><div class="sh-body" id="cartBody"></div><div id="cartMsg"></div><div class="sh-foot"><button type="button" class="btn ghost" data-shclose>עוד מוצרים</button><button type="button" class="btn" data-cartgo>המשך</button></div></dialog>
       <dialog class="zoom" id="imgDlg"><img alt=""><p></p></dialog>`);
+    // יום המלאי (למשל שישי הזה) נבחר מראש — אפשר להחליף ליום אחר
+    if (stockOn() && stockDate() && !st.date && availableDates().some(d => d.s === stockDate() && !d.full)) st.date = stockDate();
     drawWhen(); drawHow(); drawSum(); drawBar(); drawGift(); drawStock(); spy();
     if (stockOn() && !preview) setInterval(() => { if (document.visibilityState === 'visible' && !sending) refreshStock(); }, 60000);
     if (count()) toast('מה שנבחר קודם נשמר 🤎');
@@ -411,7 +418,11 @@
     const dlg = t.closest('dialog');
     if (dlg && (t === dlg || dlg.id === 'imgDlg' || t.closest('[data-shclose]'))) { dlg.close(); return; }
     const d = t.closest('[data-d]'), row = t.closest('[data-id]');
-    if (d && row) { const id = row.dataset.id, o = d.dataset.o || ''; setQty(id, o, +d.dataset.d); drawProd(id, row.classList.contains('prod') ? { d: d.dataset.d, o } : null); redraw(); return; }
+    if (d && row) {
+      const id = row.dataset.id, o = d.dataset.o || '', capBefore = capped(); setQty(id, o, +d.dataset.d);
+      if (capped() !== capBefore) cfg.products.forEach(p => p.id !== id && drawProd(p.id)); // הגענו/ירדנו מגבול המלאי — כל הכפתורים מתעדכנים
+      drawProd(id, row.classList.contains('prod') ? { d: d.dataset.d, o } : null); redraw(); return;
+    }
     if (t.closest('[data-cartgo]')) { $('#cartDlg').close(); const s = nextStep(); if (s.send) go({ go: '#s-sum' }); else go(s); return; }
     if (row && row.classList.contains('prod')) {
       const id = row.dataset.id, p = prodOf(id);
